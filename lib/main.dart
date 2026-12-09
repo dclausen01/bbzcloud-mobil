@@ -14,7 +14,7 @@ import 'package:bbzcloud_mobil/core/utils/global_keys.dart';
 import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/data/services/database_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
-import 'package:bbzcloud_mobil/presentation/screens/chat_home_screen.dart';
+import 'package:bbzcloud_mobil/presentation/screens/home_shell.dart';
 import 'package:bbzcloud_mobil/presentation/screens/onboarding_screen.dart';
 import 'package:bbzcloud_mobil/services/push_service.dart';
 
@@ -113,7 +113,7 @@ class BBZCloudApp extends ConsumerWidget {
       home: settingsAsync.when(
         data: (settings) => settings.isFirstLaunch
             ? const OnboardingScreen()
-            : const ChatHomeScreen(),
+            : const HomeShell(),
         loading: () => const Scaffold(
           body: Center(
             child: CircularProgressIndicator(),

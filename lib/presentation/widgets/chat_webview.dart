@@ -20,14 +20,12 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 
 import 'package:bbzcloud_mobil/core/constants/app_config.dart';
 import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
-import 'package:bbzcloud_mobil/core/utils/platform_utils.dart';
 import 'package:bbzcloud_mobil/data/services/chat_auth_service.dart';
 import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
+import 'package:bbzcloud_mobil/presentation/providers/home_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
-import 'package:bbzcloud_mobil/presentation/widgets/app_switcher_overlay.dart';
-import 'package:bbzcloud_mobil/presentation/widgets/draggable_overlay_button.dart';
 import 'package:bbzcloud_mobil/services/account_service.dart';
 import 'package:bbzcloud_mobil/services/app_icon_badge.dart';
 import 'package:bbzcloud_mobil/services/chat_bridge.dart';
@@ -42,16 +40,17 @@ class ChatWebView extends ConsumerStatefulWidget {
   const ChatWebView({super.key});
 
   @override
-  ConsumerState<ChatWebView> createState() => _ChatWebViewState();
+  ConsumerState<ChatWebView> createState() => ChatWebViewState();
 }
 
-class _ChatWebViewState extends ConsumerState<ChatWebView> {
+/// Öffentlich, damit die Startseite die Zurück-Taste weiterreichen kann
+/// ([handleBack]).
+class ChatWebViewState extends ConsumerState<ChatWebView> {
   InAppWebViewController? _controller;
   ChatBridge? _bridge;
   double _progress = 0;
   bool _failed = false;
   String? _error;
-  bool _showAppSwitcher = false;
 
   /// Token für diese WebView schon an den Chat übergeben.
   bool _tokenPushed = false;
@@ -97,8 +96,34 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
     final resumed =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     return resumed &&
-        !_showAppSwitcher &&
+        ref.read(homeControllerProvider).chatVisible &&
         (ModalRoute.of(context)?.isCurrent ?? true);
+  }
+
+  /// Zur Übersicht des Chats (Tipp auf den schon gewählten Chat-Bereich).
+  Future<void> goToChatHome() async {
+    await _bridge?.navigate('/');
+  }
+
+  /// Zurück-Taste, solange der Chat zu sehen ist: Der Chat schließt
+  /// zuerst selbst, was offen ist; auf der Startsicht geht die App in den
+  /// Hintergrund.
+  Future<void> handleBack() async {
+    final c = _controller;
+    if (c == null) {
+      await SystemNavigator.pop();
+      return;
+    }
+    if (await _chatHandledBack(c)) return;
+    if (ref.read(chatStateProvider).currentPath == '/') {
+      await SystemNavigator.pop();
+      return;
+    }
+    if (await c.canGoBack()) {
+      await c.goBack();
+      return;
+    }
+    await SystemNavigator.pop();
   }
 
   @override
@@ -140,184 +165,131 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
     // ambiguous intrinsic height which produces a white strip at the top
     // that the chat content can scroll under – classic flutter_inappwebview
     // gotcha when nested inside a Stack.
-    return PopScope(
-      // canPop=false → wir interceptn IMMER. So funktioniert auch die
-      // Edge-Swipe-Geste (Android 13+ Predictive Back, dafür braucht es
-      // android:enableOnBackInvokedCallback="true" im Manifest).
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        if (_showAppSwitcher) {
-          setState(() => _showAppSwitcher = false);
-          return;
-        }
-        final c = _controller;
-        if (c == null) {
-          await SystemNavigator.pop();
-          return;
-        }
-
-        // 1) Der Chat schließt selbst, was offen ist (Unterhaltung, Dialog).
-        if (await _chatHandledBack(c)) return;
-
-        // 2) Auf der Startsicht: App in den Hintergrund.
-        if (ref.read(chatStateProvider).currentPath == '/') {
-          await SystemNavigator.pop();
-          return;
-        }
-
-        // 3) Native WebView-History (klassische href-Navigation).
-        if (await c.canGoBack()) {
-          await c.goBack();
-          return;
-        }
-        await SystemNavigator.pop();
-      },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          InAppWebView(
-            key: ValueKey('chat-webview-$_webViewEpoch'),
-            initialUrlRequest: URLRequest(url: WebUri(AppConfig.chatUrl)),
-            initialSettings: InAppWebViewSettings(
-              javaScriptEnabled: true,
-              // window.open() für Datei-Vorschauen; abgefangen in
-              // onCreateWindow.
-              javaScriptCanOpenWindowsAutomatically: true,
-              supportMultipleWindows: true,
-              mediaPlaybackRequiresUserGesture: false,
-              useHybridComposition: true,
-              // The chat needs its own cookies for session resume.
-              thirdPartyCookiesEnabled: true,
-              cacheEnabled: true,
-              supportZoom: false,
-              mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
-              allowFileAccess: false,
-              textZoom: ref.read(webviewZoomProvider),
-              // Transparent background prevents the white strip that the
-              // platform draws while the React app boots.
-              transparentBackground: true,
-              iframeAllow: 'camera; microphone',
-              iframeAllowFullscreen: true,
-              allowsInlineMediaPlayback: true,
-              useOnDownloadStart: true,
-            ),
-            onPermissionRequest: (controller, request) =>
-                _onPermissionRequest(controller, request),
-            onDownloadStartRequest: (controller, request) =>
-                _handleDownload(controller, request),
-            onCreateWindow: (controller, action) =>
-                _onCreateWindow(controller, action),
-            onWebViewCreated: (controller) {
-              _controller = controller;
-              _bridge = ChatBridge(
-                controller: controller,
-                ref: ref,
-                onLogout: performChatLogout,
-                isChatVisible: _isVisible,
-              )..attachHandlers();
-            },
-            onLoadStart: (_, __) {
-              _page++;
-              ref.read(chatStateProvider.notifier).setReady(false);
-              if (mounted) {
-                setState(() {
-                  _progress = 0;
-                  _failed = false;
-                  _error = null;
-                });
-              }
-            },
-            onProgressChanged: (_, p) {
-              if (mounted) setState(() => _progress = p / 100);
-            },
-            onLoadStop: (controller, url) async {
-              if (mounted) setState(() => _progress = 1);
-              await _initBridge();
-              // Falls der Chat noch nicht so weit war und auch kein
-              // bridgeReady schickt: einmal nachfassen.
-              final page = _page;
-              Future.delayed(const Duration(seconds: 2), () {
-                if (mounted && page == _page) _initBridge();
+    //
+    // Die Zurück-Taste behandelt die Startseite (HomeShell) und ruft
+    // [handleBack] auf.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        InAppWebView(
+          key: ValueKey('chat-webview-$_webViewEpoch'),
+          initialUrlRequest: URLRequest(url: WebUri(AppConfig.chatUrl)),
+          initialSettings: InAppWebViewSettings(
+            javaScriptEnabled: true,
+            // window.open() für Datei-Vorschauen; abgefangen in
+            // onCreateWindow.
+            javaScriptCanOpenWindowsAutomatically: true,
+            supportMultipleWindows: true,
+            mediaPlaybackRequiresUserGesture: false,
+            useHybridComposition: true,
+            // The chat needs its own cookies for session resume.
+            thirdPartyCookiesEnabled: true,
+            cacheEnabled: true,
+            supportZoom: false,
+            mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
+            allowFileAccess: false,
+            textZoom: ref.read(webviewZoomProvider),
+            // Transparent background prevents the white strip that the
+            // platform draws while the React app boots.
+            transparentBackground: true,
+            iframeAllow: 'camera; microphone',
+            iframeAllowFullscreen: true,
+            allowsInlineMediaPlayback: true,
+            useOnDownloadStart: true,
+          ),
+          onPermissionRequest: (controller, request) =>
+              _onPermissionRequest(controller, request),
+          onDownloadStartRequest: (controller, request) =>
+              _handleDownload(controller, request),
+          onCreateWindow: (controller, action) =>
+              _onCreateWindow(controller, action),
+          onWebViewCreated: (controller) {
+            _controller = controller;
+            _bridge = ChatBridge(
+              controller: controller,
+              ref: ref,
+              onLogout: performChatLogout,
+              isChatVisible: _isVisible,
+            )..attachHandlers();
+          },
+          onLoadStart: (_, __) {
+            _page++;
+            ref.read(chatStateProvider.notifier).setReady(false);
+            if (mounted) {
+              setState(() {
+                _progress = 0;
+                _failed = false;
+                _error = null;
               });
-            },
-            onRenderProcessGone: (controller, detail) async {
-              // Android killt den WebView-Renderer unter Speicherdruck. Die
-              // bestehende Platform-View ist danach unbrauchbar (weisser
-              // Screen); nur eine Neuerstellung stellt den Chat wieder her.
-              _recreateWebView(
-                'renderProcessGone didCrash=${detail.didCrash}',
-              );
-            },
-            onWebContentProcessDidTerminate: (controller) {
-              _recreateWebView('webContentProcessDidTerminate');
-            },
-            onReceivedError: (controller, request, error) {
-              if (!(request.isForMainFrame ?? false)) return;
-              if (error.type == WebResourceErrorType.CANCELLED) return;
-              logger.warning(
-                'ChatWebView load error ${error.type} ${error.description}',
-              );
+            }
+          },
+          onProgressChanged: (_, p) {
+            if (mounted) setState(() => _progress = p / 100);
+          },
+          onLoadStop: (controller, url) async {
+            if (mounted) setState(() => _progress = 1);
+            await _initBridge();
+            // Falls der Chat noch nicht so weit war und auch kein
+            // bridgeReady schickt: einmal nachfassen.
+            final page = _page;
+            Future.delayed(const Duration(seconds: 2), () {
+              if (mounted && page == _page) _initBridge();
+            });
+          },
+          onRenderProcessGone: (controller, detail) async {
+            // Android killt den WebView-Renderer unter Speicherdruck. Die
+            // bestehende Platform-View ist danach unbrauchbar (weisser
+            // Screen); nur eine Neuerstellung stellt den Chat wieder her.
+            _recreateWebView('renderProcessGone didCrash=${detail.didCrash}');
+          },
+          onWebContentProcessDidTerminate: (controller) {
+            _recreateWebView('webContentProcessDidTerminate');
+          },
+          onReceivedError: (controller, request, error) {
+            if (!(request.isForMainFrame ?? false)) return;
+            if (error.type == WebResourceErrorType.CANCELLED) return;
+            logger.warning(
+              'ChatWebView load error ${error.type} ${error.description}',
+            );
+            if (mounted) {
+              setState(() {
+                _failed = true;
+                _error = error.description;
+              });
+            }
+          },
+          onReceivedHttpError: (controller, request, response) {
+            if ((request.isForMainFrame ?? false) &&
+                response.statusCode != null &&
+                response.statusCode! >= 500) {
               if (mounted) {
                 setState(() {
                   _failed = true;
-                  _error = error.description;
+                  _error = 'HTTP ${response.statusCode}';
                 });
               }
-            },
-            onReceivedHttpError: (controller, request, response) {
-              if ((request.isForMainFrame ?? false) &&
-                  response.statusCode != null &&
-                  response.statusCode! >= 500) {
-                if (mounted) {
-                  setState(() {
-                    _failed = true;
-                    _error = 'HTTP ${response.statusCode}';
-                  });
-                }
-              }
-            },
-            onConsoleMessage: (_, message) {
-              if (message.messageLevel == ConsoleMessageLevel.ERROR) {
-                logger.warning('Chat console: ${message.message}');
-              }
-            },
+            }
+          },
+          onConsoleMessage: (_, message) {
+            if (message.messageLevel == ConsoleMessageLevel.ERROR) {
+              logger.warning('Chat console: ${message.message}');
+            }
+          },
+        ),
+        if (_progress < 1.0 && !_failed)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(
+              value: _progress,
+              minHeight: 3,
+              backgroundColor: Colors.transparent,
+            ),
           ),
-          if (_progress < 1.0 && !_failed)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(
-                value: _progress,
-                minHeight: 3,
-                backgroundColor: Colors.transparent,
-              ),
-            ),
 
-          // Phone-only: Tap → App-Wechsler, lange drücken → Menü.
-          if (!PlatformUtils.isTablet(context))
-            DraggableOverlayButton(
-              onTap: () => setState(() => _showAppSwitcher = true),
-              onLongPress: () => Scaffold.maybeOf(context)?.openDrawer(),
-            ),
-
-          if (_showAppSwitcher)
-            AppSwitcherOverlay(
-              onAppSelected: (app) {
-                setState(() => _showAppSwitcher = false);
-                AppScreen.open(context, app);
-              },
-              onJumpToChat: () {
-                setState(() => _showAppSwitcher = false);
-                _bridge?.navigate('/');
-              },
-              onClose: () => setState(() => _showAppSwitcher = false),
-            ),
-
-          if (_failed) _ErrorOverlay(message: _error, onRetry: _retry),
-        ],
-      ),
+        if (_failed) _ErrorOverlay(message: _error, onRetry: _retry),
+      ],
     );
   }
 
@@ -398,11 +370,11 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
     await _deliverPendingDeeplink();
   }
 
-  /// Holt den Chat nach vorne: schließt den App-Wechsler und alle Seiten,
-  /// die über dem Chat liegen.
+  /// Holt den Chat nach vorne: Bereich Chat, keine App davor, keine Seite
+  /// darüber.
   void _bringChatToFront() {
     if (!mounted) return;
-    if (_showAppSwitcher) setState(() => _showAppSwitcher = false);
+    ref.read(homeControllerProvider).showChat();
     final route = ModalRoute.of(context);
     if (route != null && !route.isCurrent) {
       Navigator.of(context).popUntil((r) => r == route);
@@ -434,8 +406,7 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
     if (c != null && isChatPageUrl((await c.getUrl())?.toString())) {
       try {
         await c.evaluateJavascript(
-          source:
-              "try{localStorage.removeItem('schulchat_token');}catch(e){}",
+          source: "try{localStorage.removeItem('schulchat_token');}catch(e){}",
         );
       } catch (_) {}
     }

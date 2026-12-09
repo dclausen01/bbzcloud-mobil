@@ -11,7 +11,6 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:bbzcloud_mobil/core/utils/web_url_utils.dart';
-import 'package:bbzcloud_mobil/data/models/launcher_app.dart';
 import 'package:bbzcloud_mobil/presentation/screens/credentials_screen.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/app_webview.dart';
 import 'package:bbzcloud_mobil/services/login/login_guard.dart';
@@ -23,6 +22,8 @@ class AppScreen extends ConsumerStatefulWidget {
     this.ownsController = true,
     this.active = true,
     this.onClose,
+    this.onQuit,
+    this.handlesBack = true,
     this.closeIcon = Icons.arrow_back,
   });
 
@@ -32,18 +33,16 @@ class AppScreen extends ConsumerStatefulWidget {
   final bool ownsController;
   final bool active;
 
-  /// Statt `Navigator.pop` (z. B. im Tablet-Layout).
+  /// Statt `Navigator.pop`, z. B. bei offen gehaltenen Apps: ausblenden.
   final VoidCallback? onClose;
-  final IconData closeIcon;
 
-  /// Öffnet eine App als eigene Seite.
-  static Future<void> open(BuildContext context, LauncherApp app) {
-    return Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AppScreen(controller: AppWebViewController.forApp(app)),
-      ),
-    );
-  }
+  /// Beendet eine offen gehaltene App (Menüpunkt „App schließen“).
+  final VoidCallback? onQuit;
+
+  /// Zurück-Taste selbst behandeln. Aus bei offen gehaltenen Apps: Dort
+  /// reicht die Startseite die Taste weiter.
+  final bool handlesBack;
+  final IconData closeIcon;
 
   /// Öffnet eine beliebige Seite (Links aus dem Chat, OnlyOffice, neue
   /// Fenster) ohne automatische Anmeldung.
@@ -123,101 +122,114 @@ class _AppScreenState extends ConsumerState<AppScreen> {
       case _MenuAction.copy:
         await Clipboard.setData(ClipboardData(text: c.url));
         messenger.showSnackBar(const SnackBar(content: Text('Link kopiert')));
+      case _MenuAction.quit:
+        widget.onQuit?.call();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _onBack();
-      },
-      child: ListenableBuilder(
-        listenable: c,
-        builder: (context, _) {
-          final download = c.downloadProgress;
-          return Scaffold(
-            appBar: AppBar(
-              leading: IconButton(
-                icon: Icon(widget.closeIcon),
-                tooltip: 'Schließen',
-                onPressed: _close,
-              ),
-              titleSpacing: 0,
-              title: _Title(title: c.title, host: hostOf(c.url)),
-              actions: [
-                if (download != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        value: download > 0 ? download : null,
-                      ),
+    final content = ListenableBuilder(
+      listenable: c,
+      builder: (context, _) {
+        final download = c.downloadProgress;
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: Icon(widget.closeIcon),
+              // Offen gehaltene Apps werden nur ausgeblendet.
+              tooltip: widget.onQuit != null ? 'Zurück' : 'Schließen',
+              onPressed: _close,
+            ),
+            titleSpacing: 0,
+            title: _Title(title: c.title, host: hostOf(c.url)),
+            actions: [
+              if (download != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      value: download > 0 ? download : null,
                     ),
                   ),
-                IconButton(
-                  icon: const Icon(Icons.refresh),
-                  tooltip: 'Neu laden',
-                  onPressed: c.reload,
                 ),
-                PopupMenuButton<_MenuAction>(
-                  onSelected: _menu,
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: _MenuAction.forward,
-                      enabled: c.canGoForward,
-                      child: const ListTile(
-                        leading: Icon(Icons.arrow_forward),
-                        title: Text('Vorwärts'),
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Neu laden',
+                onPressed: c.reload,
+              ),
+              PopupMenuButton<_MenuAction>(
+                onSelected: _menu,
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: _MenuAction.forward,
+                    enabled: c.canGoForward,
+                    child: const ListTile(
+                      leading: Icon(Icons.arrow_forward),
+                      title: Text('Vorwärts'),
+                    ),
+                  ),
+                  if (c.definition != null)
+                    const PopupMenuItem(
+                      value: _MenuAction.home,
+                      child: ListTile(
+                        leading: Icon(Icons.home_outlined),
+                        title: Text('Startseite der App'),
                       ),
                     ),
-                    if (c.definition != null)
-                      const PopupMenuItem(
-                        value: _MenuAction.home,
-                        child: ListTile(
-                          leading: Icon(Icons.home_outlined),
-                          title: Text('Startseite der App'),
-                        ),
-                      ),
-                    const PopupMenuItem(
-                      value: _MenuAction.browser,
-                      child: ListTile(
-                        leading: Icon(Icons.open_in_browser),
-                        title: Text('Im Browser öffnen'),
-                      ),
+                  const PopupMenuItem(
+                    value: _MenuAction.browser,
+                    child: ListTile(
+                      leading: Icon(Icons.open_in_browser),
+                      title: Text('Im Browser öffnen'),
                     ),
+                  ),
+                  const PopupMenuItem(
+                    value: _MenuAction.copy,
+                    child: ListTile(
+                      leading: Icon(Icons.link),
+                      title: Text('Link kopieren'),
+                    ),
+                  ),
+                  if (widget.onQuit != null) ...[
+                    const PopupMenuDivider(),
                     const PopupMenuItem(
-                      value: _MenuAction.copy,
+                      value: _MenuAction.quit,
                       child: ListTile(
-                        leading: Icon(Icons.link),
-                        title: Text('Link kopieren'),
+                        leading: Icon(Icons.power_settings_new),
+                        title: Text('App schließen'),
+                        subtitle: Text('Anmeldung und Seite verwerfen'),
                       ),
                     ),
                   ],
-                ),
-              ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(2),
-                child: c.loading
-                    ? LinearProgressIndicator(
-                        value: c.progress > 0.05 ? c.progress : null,
-                        minHeight: 2,
-                      )
-                    : const SizedBox(height: 2),
+                ],
               ),
+            ],
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(2),
+              child: c.loading
+                  ? LinearProgressIndicator(
+                      value: c.progress > 0.05 ? c.progress : null,
+                      minHeight: 2,
+                    )
+                  : const SizedBox(height: 2),
             ),
-            body: Column(
-              children: [
-                if (c.loginGuard != null)
-                  LoginStatusBanner(
-                    guard: c.loginGuard!,
-                    appTitle: c.title,
-                    onRetry: c.reload,
-                  ),
-                Expanded(
+          ),
+          body: Column(
+            children: [
+              if (c.loginGuard != null)
+                LoginStatusBanner(
+                  guard: c.loginGuard!,
+                  appTitle: c.title,
+                  onRetry: c.reload,
+                ),
+              Expanded(
+                // Edge-to-edge: Inhalte nicht unter die Navigationsleiste
+                // des Systems legen.
+                child: SafeArea(
+                  top: false,
                   child: AppWebView(
                     controller: c,
                     active: widget.active,
@@ -225,16 +237,24 @@ class _AppScreenState extends ConsumerState<AppScreen> {
                     onCloseWindow: c.windowId != null ? _close : null,
                   ),
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!widget.handlesBack) return content;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: content,
     );
   }
 }
 
-enum _MenuAction { forward, home, browser, copy }
+enum _MenuAction { forward, home, browser, copy, quit }
 
 class _Title extends StatelessWidget {
   const _Title({required this.title, required this.host});
