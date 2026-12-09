@@ -72,6 +72,7 @@ class AppDefinition {
     this.loginDomains = const [],
     this.userAgent = UserAgentMode.standard,
     this.pageZoom,
+    this.reloadAfterIdle,
     this.dormant = false,
     this.hiddenByDefault = false,
   });
@@ -98,6 +99,10 @@ class AppDefinition {
 
   /// CSS-Zoom für Seiten, die mit Desktop-User-Agent sonst zu klein sind.
   final double? pageZoom;
+
+  /// Nach so langer Zeit im Hintergrund neu laden (z. B. Outlook, dessen
+  /// Sitzung dann meist abgelaufen ist und das nur noch Fehler zeigt).
+  final Duration? reloadAfterIdle;
 
   /// Vorerst stillgelegt: erscheint nirgends.
   final bool dormant;
@@ -195,6 +200,7 @@ class AppCatalog {
       audience: AppAudience.teachers,
       login: LoginKind.outlook,
       loginDomains: kBbzDomains,
+      reloadAfterIdle: Duration(minutes: 30),
     ),
     AppDefinition(
       id: 'bbb',

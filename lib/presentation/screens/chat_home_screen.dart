@@ -16,7 +16,9 @@ import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/onboarding_screen.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/app_drawer.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/chat_webview.dart';
-import 'package:bbzcloud_mobil/presentation/widgets/embedded_webview_widget.dart';
+import 'package:bbzcloud_mobil/presentation/providers/apps_provider.dart';
+import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
+import 'package:bbzcloud_mobil/presentation/widgets/app_webview.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/offline_banner.dart';
 
 class ChatHomeScreen extends ConsumerWidget {
@@ -32,12 +34,10 @@ class ChatHomeScreen extends ConsumerWidget {
         if (user == null) return const OnboardingScreen();
         return isTablet ? _buildTablet(context, ref) : _buildPhone(context);
       },
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
-      error: (error, _) => Scaffold(
-        body: Center(child: Text('Fehler beim Laden: $error')),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (error, _) =>
+          Scaffold(body: Center(child: Text('Fehler beim Laden: $error'))),
     );
   }
 
@@ -76,22 +76,56 @@ class ChatHomeScreen extends ConsumerWidget {
           VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
           Expanded(
             child: activeWebView.hasWebView
-                ? EmbeddedWebViewWidget(
+                ? _TabletAppPane(
                     key: ValueKey(activeWebView.appId),
                     appId: activeWebView.appId!,
-                    title: activeWebView.title!,
-                    url: activeWebView.url!,
-                    requiresAuth: activeWebView.requiresAuth ?? false,
-                    showAppBar: true,
-                    showBottomBar: true,
-                    onHomePressed: () => ref
-                        .read(tabletWebViewProvider.notifier)
-                        .clearWebView(),
+                    onClose: () =>
+                        ref.read(tabletWebViewProvider.notifier).clearWebView(),
                   )
                 : const _TabletChatPane(),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Eine App rechts neben der Seitenleiste (Tablet).
+class _TabletAppPane extends ConsumerStatefulWidget {
+  const _TabletAppPane({super.key, required this.appId, required this.onClose});
+
+  final String appId;
+  final VoidCallback onClose;
+
+  @override
+  ConsumerState<_TabletAppPane> createState() => _TabletAppPaneState();
+}
+
+class _TabletAppPaneState extends ConsumerState<_TabletAppPane> {
+  AppWebViewController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final app = ref.read(launcherAppByIdProvider(widget.appId));
+    if (app != null) _controller = AppWebViewController.forApp(app);
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _controller;
+    if (c == null) return const _TabletChatPane();
+    return AppScreen(
+      controller: c,
+      ownsController: false,
+      onClose: widget.onClose,
+      closeIcon: Icons.close,
     );
   }
 }
@@ -139,12 +173,7 @@ class _ChatBodyWithIME extends StatelessWidget {
         ),
         // Offline-Banner respektiert die Status-Bar via eigener
         // SafeArea() im Banner-Widget.
-        const Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: OfflineBanner(),
-        ),
+        const Positioned(top: 0, left: 0, right: 0, child: OfflineBanner()),
       ],
     );
   }

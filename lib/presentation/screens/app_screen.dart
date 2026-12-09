@@ -1,0 +1,345 @@
+/// BBZ Cloud Mobile - Eine App mit Werkzeugleiste
+///
+/// Rahmen um [AppWebView]: Titel, Fortschritt, Neu laden, Menü (Vorwärts,
+/// Startseite, Im Browser öffnen, Link kopieren) und der Hinweis, wenn die
+/// automatische Anmeldung gestoppt wurde.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:bbzcloud_mobil/core/utils/web_url_utils.dart';
+import 'package:bbzcloud_mobil/data/models/launcher_app.dart';
+import 'package:bbzcloud_mobil/presentation/screens/credentials_screen.dart';
+import 'package:bbzcloud_mobil/presentation/widgets/app_webview.dart';
+import 'package:bbzcloud_mobil/services/login/login_guard.dart';
+
+class AppScreen extends ConsumerStatefulWidget {
+  const AppScreen({
+    super.key,
+    required this.controller,
+    this.ownsController = true,
+    this.active = true,
+    this.onClose,
+    this.closeIcon = Icons.arrow_back,
+  });
+
+  final AppWebViewController controller;
+
+  /// Controller beim Schließen entsorgen? (Nicht bei offen gehaltenen Apps.)
+  final bool ownsController;
+  final bool active;
+
+  /// Statt `Navigator.pop` (z. B. im Tablet-Layout).
+  final VoidCallback? onClose;
+  final IconData closeIcon;
+
+  /// Öffnet eine App als eigene Seite.
+  static Future<void> open(BuildContext context, LauncherApp app) {
+    return Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AppScreen(controller: AppWebViewController.forApp(app)),
+      ),
+    );
+  }
+
+  /// Öffnet eine beliebige Seite (Links aus dem Chat, OnlyOffice, neue
+  /// Fenster) ohne automatische Anmeldung.
+  static Future<void> openUrl(
+    BuildContext context, {
+    required String url,
+    String? title,
+    bool desktopUserAgent = false,
+    int? windowId,
+  }) {
+    return Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => AppScreen(
+          closeIcon: Icons.close,
+          controller: AppWebViewController.forUrl(
+            url,
+            title: title,
+            desktopUserAgent: desktopUserAgent,
+            windowId: windowId,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  ConsumerState<AppScreen> createState() => _AppScreenState();
+}
+
+class _AppScreenState extends ConsumerState<AppScreen> {
+  AppWebViewController get c => widget.controller;
+
+  @override
+  void dispose() {
+    if (widget.ownsController) c.dispose();
+    super.dispose();
+  }
+
+  void _close() {
+    if (widget.onClose != null) {
+      widget.onClose!();
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  Future<void> _onBack() async {
+    if (await c.goBack()) return;
+    if (mounted) _close();
+  }
+
+  void _openWindow(CreateWindowAction action) {
+    final url = action.request.url?.toString();
+    AppScreen.openUrl(
+      context,
+      url: (url == null || url.isEmpty) ? 'about:blank' : url,
+      windowId: action.windowId,
+    );
+  }
+
+  Future<void> _menu(_MenuAction action) async {
+    final messenger = ScaffoldMessenger.of(context);
+    switch (action) {
+      case _MenuAction.forward:
+        await c.goForward();
+      case _MenuAction.home:
+        await c.goHome();
+      case _MenuAction.browser:
+        if (!await c.openExternally()) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Browser konnte nicht geöffnet werden'),
+            ),
+          );
+        }
+      case _MenuAction.copy:
+        await Clipboard.setData(ClipboardData(text: c.url));
+        messenger.showSnackBar(const SnackBar(content: Text('Link kopiert')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: ListenableBuilder(
+        listenable: c,
+        builder: (context, _) {
+          final download = c.downloadProgress;
+          return Scaffold(
+            appBar: AppBar(
+              leading: IconButton(
+                icon: Icon(widget.closeIcon),
+                tooltip: 'Schließen',
+                onPressed: _close,
+              ),
+              titleSpacing: 0,
+              title: _Title(title: c.title, host: hostOf(c.url)),
+              actions: [
+                if (download != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        value: download > 0 ? download : null,
+                      ),
+                    ),
+                  ),
+                IconButton(
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Neu laden',
+                  onPressed: c.reload,
+                ),
+                PopupMenuButton<_MenuAction>(
+                  onSelected: _menu,
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: _MenuAction.forward,
+                      enabled: c.canGoForward,
+                      child: const ListTile(
+                        leading: Icon(Icons.arrow_forward),
+                        title: Text('Vorwärts'),
+                      ),
+                    ),
+                    if (c.definition != null)
+                      const PopupMenuItem(
+                        value: _MenuAction.home,
+                        child: ListTile(
+                          leading: Icon(Icons.home_outlined),
+                          title: Text('Startseite der App'),
+                        ),
+                      ),
+                    const PopupMenuItem(
+                      value: _MenuAction.browser,
+                      child: ListTile(
+                        leading: Icon(Icons.open_in_browser),
+                        title: Text('Im Browser öffnen'),
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: _MenuAction.copy,
+                      child: ListTile(
+                        leading: Icon(Icons.link),
+                        title: Text('Link kopieren'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(2),
+                child: c.loading
+                    ? LinearProgressIndicator(
+                        value: c.progress > 0.05 ? c.progress : null,
+                        minHeight: 2,
+                      )
+                    : const SizedBox(height: 2),
+              ),
+            ),
+            body: Column(
+              children: [
+                if (c.loginGuard != null)
+                  LoginStatusBanner(
+                    guard: c.loginGuard!,
+                    appTitle: c.title,
+                    onRetry: c.reload,
+                  ),
+                Expanded(
+                  child: AppWebView(
+                    controller: c,
+                    active: widget.active,
+                    onOpenWindow: _openWindow,
+                    onCloseWindow: c.windowId != null ? _close : null,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+enum _MenuAction { forward, home, browser, copy }
+
+class _Title extends StatelessWidget {
+  const _Title({required this.title, required this.host});
+  final String title;
+  final String host;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title, overflow: TextOverflow.ellipsis),
+        if (host.isNotEmpty)
+          Text(
+            host,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Hinweis, wenn die automatische Anmeldung angehalten wurde.
+class LoginStatusBanner extends StatelessWidget {
+  const LoginStatusBanner({
+    super.key,
+    required this.guard,
+    required this.appTitle,
+    required this.onRetry,
+  });
+
+  final LoginGuard guard;
+  final String appTitle;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: guard,
+      builder: (context, _) {
+        final state = guard.state;
+        if (state == LoginGuardState.ready) return const SizedBox.shrink();
+        final scheme = Theme.of(context).colorScheme;
+        final text = state == LoginGuardState.rejected
+            ? '$appTitle hat die Anmeldung abgelehnt. Bitte prüfe deine '
+                  'Zugangsdaten – bis dahin meldet sich die App nicht mehr '
+                  'automatisch an.'
+            : 'Automatische Anmeldung bei $appTitle gestoppt: mehrere '
+                  'Versuche blieben ohne Erfolg.';
+        return Material(
+          color: scheme.errorContainer,
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.key_off_outlined,
+                        color: scheme.onErrorContainer,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          text,
+                          style: TextStyle(color: scheme.onErrorContainer),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Wrap(
+                      children: [
+                        TextButton(
+                          onPressed: onRetry,
+                          child: const Text('Erneut versuchen'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const CredentialsScreen(),
+                            ),
+                          ),
+                          child: const Text('Zugangsdaten'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

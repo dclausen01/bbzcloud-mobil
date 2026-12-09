@@ -20,7 +20,8 @@ import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/apps_manage_screen.dart';
 import 'package:bbzcloud_mobil/presentation/screens/settings_screen.dart';
 import 'package:bbzcloud_mobil/presentation/screens/todos_screen.dart';
-import 'package:bbzcloud_mobil/presentation/screens/webview_screen.dart';
+import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
+import 'package:bbzcloud_mobil/presentation/widgets/app_icon.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/custom_app_dialog.dart';
 
 class AppDrawer extends ConsumerWidget {
@@ -364,38 +365,21 @@ class _AppTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final title = app.title;
-    final url = app.url;
-    final color = app.color;
-    final icon = app.icon;
-    final requiresAuth = app.hasAutoLogin;
-    final appId = app.id;
-
     return _NavTile(
-      leading: _IconBadge(icon: icon, color: color),
-      title: title,
+      leading: AppIcon.of(app, size: 40),
+      title: app.title,
       selected: active,
       onTap: () {
         if (isTablet) {
           ref.read(tabletWebViewProvider.notifier).showWebView(
-                appId: appId,
-                title: title,
-                url: url,
-                requiresAuth: requiresAuth,
+                appId: app.id,
+                title: app.title,
+                url: app.url,
+                requiresAuth: app.hasAutoLogin,
               );
         } else {
-          Navigator.pop(context); // Close drawer first.
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => WebViewScreen(
-                appId: appId,
-                title: title,
-                url: url,
-                requiresAuth: requiresAuth,
-              ),
-            ),
-          );
+          Navigator.pop(context); // Drawer schließen
+          AppScreen.open(context, app);
         }
       },
     );

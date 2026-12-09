@@ -26,7 +26,7 @@ import 'package:bbzcloud_mobil/data/services/chat_auth_service.dart';
 import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
-import 'package:bbzcloud_mobil/presentation/screens/webview_screen.dart';
+import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/app_switcher_overlay.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/draggable_overlay_button.dart';
 import 'package:bbzcloud_mobil/services/app_icon_badge.dart';
@@ -314,18 +314,9 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
 
         if (_showAppSwitcher)
           AppSwitcherOverlay(
-            onAppSelected: (id, title, url, requiresAuth) {
+            onAppSelected: (app) {
               setState(() => _showAppSwitcher = false);
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => WebViewScreen(
-                    appId: id,
-                    title: title,
-                    url: url,
-                    requiresAuth: requiresAuth,
-                  ),
-                ),
-              );
+              AppScreen.open(context, app);
             },
             // Chat-Tile auf dem Chat-Screen schließt einfach den Switcher
             // und scrollt ggf. an den Anfang. onJumpToChat = no-op.
@@ -508,16 +499,7 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
   /// Bekommt vom Parent Cookies + User-Agent uebergeben, damit
   /// authentifizierte Datei-Previews und Downloads funktionieren.
   void _openInAppPreview(String url) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => WebViewScreen(
-          appId: 'chat_preview',
-          title: 'Vorschau',
-          url: url,
-          requiresAuth: false,
-        ),
-      ),
-    );
+    AppScreen.openUrl(context, url: url, title: 'Vorschau');
   }
 
   Future<void> _applyZoom(int zoom) async {

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:bbzcloud_mobil/core/theme/app_theme.dart';
+import 'package:bbzcloud_mobil/data/models/launcher_app.dart';
 import 'package:bbzcloud_mobil/data/models/todo.dart';
 import 'package:bbzcloud_mobil/presentation/providers/apps_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
@@ -18,7 +19,7 @@ import 'package:bbzcloud_mobil/presentation/screens/settings_screen.dart';
 import 'package:bbzcloud_mobil/presentation/screens/todos_screen.dart';
 
 class AppSwitcherOverlay extends ConsumerWidget {
-  final Function(String id, String title, String url, bool requiresAuth) onAppSelected;
+  final void Function(LauncherApp app) onAppSelected;
   final VoidCallback onClose;
 
   /// Optional: jump back to Chat home. When null, "Chat"-Tile
@@ -124,12 +125,10 @@ class AppSwitcherOverlay extends ConsumerWidget {
                             ref
                                 .read(webViewStackProvider.notifier)
                                 .switchToWebView(item.id);
-                            onAppSelected(
-                              item.id,
-                              item.title,
-                              item.url,
-                              item.requiresAuth,
+                            final app = ref.read(
+                              launcherAppByIdProvider(item.id),
                             );
+                            if (app != null) onAppSelected(app);
                           },
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -274,15 +273,13 @@ class AppSwitcherOverlay extends ConsumerWidget {
 
                     final id = app.id;
                     final title = app.title;
-                    final url = app.url;
                     final color = app.color;
                     final icon = app.icon;
-                    final requiresAuth = app.hasAutoLogin;
 
                     final isInStack = webViewStack.hasWebView(id);
 
                     return InkWell(
-                      onTap: () => onAppSelected(id, title, url, requiresAuth),
+                      onTap: () => onAppSelected(app),
                       borderRadius: BorderRadius.circular(AppSpacing.sm),
                       child: Container(
                         decoration: BoxDecoration(

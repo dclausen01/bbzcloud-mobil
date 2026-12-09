@@ -21,7 +21,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
 import 'package:bbzcloud_mobil/core/utils/global_keys.dart';
 import 'package:bbzcloud_mobil/core/utils/web_url_utils.dart';
-import 'package:bbzcloud_mobil/presentation/screens/webview_screen.dart';
+import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
 import 'package:bbzcloud_mobil/services/app_icon_badge.dart';
 import 'package:bbzcloud_mobil/services/account_service.dart';
@@ -365,15 +365,11 @@ class ChatBridge {
       final nav = rootNavigatorKey.currentState;
       if (nav != null) {
         logger.info('OnlyOffice URL -> in-app WebView (desktop UA)');
-        await nav.push(
-          MaterialPageRoute(
-            builder: (_) => WebViewScreen(
-              appId: 'onlyoffice',
-              title: 'OnlyOffice',
-              url: url,
-              requiresAuth: false,
-            ),
-          ),
+        await AppScreen.openUrl(
+          nav.context,
+          url: url,
+          title: 'OnlyOffice',
+          desktopUserAgent: true,
         );
         return;
       }

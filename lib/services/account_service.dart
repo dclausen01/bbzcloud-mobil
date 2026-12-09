@@ -18,6 +18,10 @@ import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
 import 'package:bbzcloud_mobil/services/push_service.dart';
 
+/// Wird bei jeder Änderung der Zugangsdaten hochgezählt. Offene Apps setzen
+/// daraufhin ihre Anmeldesperre zurück und versuchen es erneut.
+final credentialsRevisionProvider = StateProvider<int>((ref) => 0);
+
 enum ChatSignInResult {
   ok,
 
@@ -95,6 +99,7 @@ class AccountService {
     final store = CredentialService.instance;
     final previous = await store.loadCredentials();
     await store.saveCredentials(next);
+    ref.read(credentialsRevisionProvider.notifier).state++;
 
     final email = next.email?.trim();
     if (email != null && email.isNotEmpty) {
