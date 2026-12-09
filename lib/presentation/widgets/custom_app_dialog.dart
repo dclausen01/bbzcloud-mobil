@@ -1,8 +1,7 @@
 /// BBZCloud Mobile - Custom App Dialog
-/// 
+///
 /// Dialog for adding/editing custom apps
-/// 
-/// @version 0.1.0
+library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -128,8 +127,12 @@ class _CustomAppDialogState extends ConsumerState<CustomAppDialog> {
                   if (value == null || value.trim().isEmpty) {
                     return 'Bitte eine URL eingeben';
                   }
-                  if (!value.startsWith('http://') && !value.startsWith('https://')) {
-                    return 'URL muss mit http:// oder https:// beginnen';
+                  final v = value.trim().toLowerCase();
+                  if (v.startsWith('http://')) {
+                    return 'Nur sichere Adressen (https://) sind möglich';
+                  }
+                  if (!v.startsWith('https://')) {
+                    return 'Die Adresse muss mit https:// beginnen';
                   }
                   return null;
                 },
@@ -207,13 +210,13 @@ class _CustomAppDialogState extends ConsumerState<CustomAppDialog> {
                       height: 50,
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? _selectedColor.withOpacity(0.2)
+                            ? _selectedColor.withValues(alpha: 0.2)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: isSelected
                               ? _selectedColor
-                              : Colors.grey.withOpacity(0.3),
+                              : Colors.grey.withValues(alpha: 0.3),
                           width: isSelected ? 2 : 1,
                         ),
                       ),

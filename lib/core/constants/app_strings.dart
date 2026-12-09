@@ -1,8 +1,7 @@
 /// BBZCloud Mobile - String Constants
-/// 
+///
 /// All user-facing strings and messages
-/// 
-/// @version 0.1.0
+library;
 
 class AppStrings {
   AppStrings._();

@@ -1,8 +1,7 @@
 /// BBZCloud Mobile - Database Service
-/// 
+///
 /// SQLite database management
-/// 
-/// @version 0.1.0
+library;
 
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart' hide DatabaseException;

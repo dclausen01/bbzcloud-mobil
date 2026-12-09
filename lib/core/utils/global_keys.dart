@@ -2,6 +2,7 @@
 ///
 /// Erlaubt Services ohne BuildContext (Bridges, Push-Handler, ...)
 /// Routen zu pushen oder Dialoge anzuzeigen.
+library;
 
 import 'package:flutter/material.dart';
 

@@ -149,16 +149,15 @@ Einrichtung und Veröffentlichung im Apple App Store
 - [ ] **Erster Release** manuell hochgeladen
 
 ### iOS (Apple App Store)
-- [ ] **Apple Developer Account** erstellt (99 USD/Jahr)
-- [ ] **Info.plist** konfiguriert ✅ (bereits erledigt)
-- [ ] **Bundle ID** registriert
-- [ ] **Code Signing** eingerichtet (Xcode)
-- [ ] **App Store Connect** App erstellt
-- [ ] **Screenshots** für iOS erstellt (verschiedene Größen)
-- [ ] **App Icon** 1024x1024px erstellt
-- [ ] **Privacy Policy** gehostet und verlinkt
-- [ ] **TestFlight** Beta-Test durchgeführt
-- [ ] **App Store** Submission vorbereitet
+- [x] **Info.plist**, Push-Entitlement, Background Mode, iOS 13.0 (seit 2.0.0 im Projekt)
+- [ ] **Apple Developer Account** als Organisation (D-U-N-S-Nummer, Gebührenbefreiung prüfen)
+- [ ] **App-ID** mit Push Notifications registriert
+- [ ] **GoogleService-Info.plist** und **APNs-Schlüssel** in Firebase
+- [ ] **Code Signing** in Xcode (Team wählen)
+- [ ] **App Store Connect**: App angelegt, Datenschutzangaben, Testzugang für die Prüfung
+- [ ] **Screenshots** für iPhone und iPad
+- [ ] **TestFlight**-Test durchgeführt
+- [ ] **App Store**: zur Prüfung eingereicht
 
 Siehe [iOS Setup](IOS_SETUP.md) für Details.
 
@@ -170,8 +169,8 @@ Nach der einmaligen Einrichtung ist der Prozess automatisiert:
 2. **CHANGELOG.md** aktualisieren
 3. **Version** in `pubspec.yaml` erhöhen
 4. **Auf main pushen**
-5. **GitHub Actions** deployt automatisch
-6. **Im Play Console** verifizieren
+5. **GitHub Actions** lädt automatisch in den Alpha-Track hoch
+6. **Im Play Console** prüfen und mit `promote_to_production` für alle freigeben
 
 ⏱️ **Dauer:** ~15 Minuten (automatisiert)
 
@@ -180,7 +179,7 @@ Nach der einmaligen Einrichtung ist der Prozess automatisiert:
 - **CI/CD:** GitHub Actions
 - **Deployment:** Fastlane
 - **Signing:** Android Keystore (JKS)
-- **Store:** Google Play Console (Open Testing)
+- **Store:** Google Play Console (Alpha-Track, geschlossener Test)
 - **Version Control:** Git / GitHub
 
 ## 🔗 Wichtige Links
@@ -247,4 +246,4 @@ Diese Dokumentation ist Teil des BBZCloud Mobile Projekts.
 
 ---
 
-*Letzte Aktualisierung: Oktober 2025*
+*Letzte Aktualisierung: Dezember 2026 (Version 2.0.0)*

@@ -2,6 +2,7 @@
 ///
 /// Slide-down-Banner, das sich oberhalb der WebView zeigt sobald die
 /// Verbindung wegbricht. Bei Wiederkehr fade-out nach 2s.
+library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

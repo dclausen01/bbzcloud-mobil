@@ -2,6 +2,7 @@
 ///
 /// In-memory state fed by the JS bridge (unread count, ready flag) plus
 /// pending deeplink targets coming from push-notification taps.
+library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

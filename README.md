@@ -1,178 +1,105 @@
-# BBZCloud Mobile
+# BBZ Cloud Mobile
 
-Eine moderne Flutter-App für den Zugriff auf alle digitalen Dienste des BBZ Rendsburg-Eckernförde.
+Die App des BBZ Rendsburg-Eckernförde für Android und iOS: Schul-Chat,
+Lernplattformen und Werkzeuge der Schule an einem Ort, mit einmaliger
+Anmeldung. Gegenstück zur Desktop-App BBZ Cloud (Stand 2.6.2).
 
-## 📱 Features
+## 📱 Funktionen (2.0)
 
-### ✅ Implementiert
+- **Chat als Startseite** – der BBZ-Chat (schul.cloud) mit Push-
+  Benachrichtigungen, Ungelesen-Zähler am App-Symbol und Sprung in die
+  richtige Unterhaltung beim Tipp auf eine Benachrichtigung.
+- **Vier Bereiche** – Chat, Apps, Aufgaben, Mehr. Auf Telefonen als Leiste
+  unten, auf Tablets als Leiste links.
+- **Apps bleiben offen** – bis zu vier Apps laufen im Hintergrund weiter
+  (Moodle, WebUntis, …), ohne neu zu laden. Zurück-Taste und -Geste
+  funktionieren überall gleich.
+- **Automatische Anmeldung** – E-Mail und Passwort werden einmal
+  eingegeben und verschlüsselt gespeichert. Abweichende Zugangsdaten für
+  WebUntis, Schulportal SH und BigBlueButton sind möglich. Die Rolle
+  (Schüler:in oder Lehrkraft) ergibt sich aus der E-Mail-Adresse.
+- **App-Katalog wie am Desktop** – Schul-Apps, weitere Werkzeuge und
+  eigene Apps; Reihenfolge und Sichtbarkeit lassen sich anpassen.
+- **Aufgaben** – Ordner, Prioritäten, Fälligkeit, Erinnerungen als
+  Benachrichtigung, Wischen zum Abhaken und Löschen (mit „Rückgängig“).
+- **Downloads** – Dateien aus Chat und Apps landen unter Android im
+  Ordner „Download“, unter iOS im Speicher der App; sie lassen sich direkt
+  öffnen.
+- **Design** – Material 3, hell und dunkel, auf Android 12+ wahlweise mit
+  Systemfarben; Zoom für Chat und Apps.
 
-- **Onboarding & Setup**
-  - Welcome Screen für neuen Benutzer
-  - Email & Rollen-Auswahl (Schüler/Lehrkraft)
-  - Optional: Passwort-Speicherung für Auto-Login
-  - Auto-Erkennung der Rolle anhand der Email-Domain
+## 🔐 Sicherheit und Datenschutz
 
-- **App-Verwaltung**
-  - 10 vorkonfigurierte BBZ-Apps
-  - Rollenbasierte Filterung (verschiedene Apps für Schüler/Lehrkräfte)
-  - Farbige App-Karten mit Gradient-Design
-  - 2-spaltiges App-Grid für optimale Übersicht
+- Zugangsdaten liegen nur auf dem Gerät (Android Keystore bzw. iOS
+  Keychain über `flutter_secure_storage`).
+- Anmeldeskripte tragen Zugangsdaten nur auf den freigegebenen Seiten
+  der jeweiligen App ein und brechen nach Fehlversuchen ab.
+- Nur verschlüsselte Verbindungen (HTTPS), kein gemischter Inhalt.
+- Die Brücke zwischen Chat und App nimmt Befehle nur von der Chat-Seite
+  an; Dateien gibt sie nur heraus, wenn sie vorher ausgewählt wurden.
+- Das Protokoll (Mehr → Protokoll) enthält keine Tokens oder Passwörter.
 
-- **WebView Integration**
-  - Vollständiger InAppWebView mit Navigation
-  - JavaScript Auto-Login (automatische Anmeldung)
-  - Back/Forward/Refresh Navigation
-  - Progress Bar für Ladefortschritt
-  - Download Handler
-
-- **Navigation**
-  - Navigation Drawer mit App-Liste
-  - Settings Screen
-  - User Profile Display
-  - Intuitive Navigation zwischen Screens
-
-- **Settings & Personalisierung**
-  - Theme-Auswahl (Hell/Dunkel/System)
-  - Sofortige Theme-Anwendung
-  - Account-Verwaltung
-  - App-Reset Funktion
-  - About-Informationen
-
-- **Sicherheit & Datenschutz**
-  - Verschlüsselte Passwort-Speicherung (flutter_secure_storage)
-  - SQLite Datenbank für lokale Daten
-  - Keine Cloud-Synchronisation
-  - Alle Daten bleiben auf dem Gerät
-
-## 🏗️ Architektur
-
-### Clean Architecture mit MVVM
+## 🏗️ Aufbau
 
 ```
 lib/
-├── core/
-│   ├── constants/     # App-Konfiguration, Strings, Apps
-│   └── theme/         # Material Design 3 Theme
-├── data/
-│   ├── models/        # User, Credentials, CustomApp
-│   └── services/      # Database, Credentials
+├── core/            # Konfiguration, App-Katalog, Theme, Hilfsfunktionen
+├── data/            # Modelle und Speicher (SQLite, Secure Storage)
 ├── presentation/
-│   ├── providers/     # Riverpod State Management
-│   ├── screens/       # UI Screens
-│   └── widgets/       # Reusable Widgets
+│   ├── providers/   # Riverpod-Zustand (Startseite, Apps, Aufgaben, …)
+│   ├── screens/     # HomeShell, Apps, Aufgaben, Mehr, Einrichtung, …
+│   └── widgets/     # Chat- und App-WebView, Editor, Banner, …
+├── services/        # Chat-Brücke, Push, Downloads, Erinnerungen, Anmeldung
 └── main.dart
 ```
 
-### Tech Stack
+- **Framework**: Flutter 3.35.6 / Dart 3.9
+- **Zustand**: Riverpod 2
+- **WebView**: flutter_inappwebview 6
+- **Push**: Firebase Cloud Messaging, lokale Benachrichtigungen
+- **Speicher**: sqflite, flutter_secure_storage, shared_preferences
 
-- **Framework**: Flutter 3.35.6
-- **Language**: Dart 3.x
-- **State Management**: Riverpod
-- **Database**: SQLite (sqflite)
-- **Secure Storage**: flutter_secure_storage
-- **WebView**: flutter_inappwebview
-- **UI**: Material Design 3
+## 🚀 Entwicklung
 
-## 🚀 Getting Started
-
-### Voraussetzungen
-
-- Flutter SDK 3.35.6 oder höher
-- Android Studio / VS Code
-- Android SDK (für Android-Builds)
-- Xcode (für iOS-Builds, nur macOS)
-
-### Installation
-
-1. Repository klonen:
-```bash
-git clone https://github.com/dclausen01/bbzcloud-mobil.git
-cd bbzcloud-mobil
-```
-
-2. Dependencies installieren:
 ```bash
 flutter pub get
-```
-
-3. App starten:
-```bash
-# Android
+dart run flutter_launcher_icons   # nur nach Änderung von assets/icon.png
+flutter analyze
+flutter test
 flutter run
-
-# iOS (nur macOS)
-flutter run -d ios
-
-# Web
-flutter run -d chrome
 ```
 
-## 🔨 Build
+Für Android-Builds wird `android/app/google-services.json` gebraucht (in
+der CI aus einem Secret erzeugt), für Push unter iOS zusätzlich
+`ios/Runner/GoogleService-Info.plist` – siehe
+[docs/FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md).
 
-### Android APK
+### Builds
 
 ```bash
-flutter build apk --release
+flutter build apk --release --no-tree-shake-icons
+flutter build appbundle --release --no-tree-shake-icons
+flutter build ipa --release        # nur macOS mit Xcode
 ```
 
-Die APK befindet sich dann in: `build/app/outputs/flutter-apk/app-release.apk`
+## 🏪 Veröffentlichung
 
-### Android App Bundle (für Google Play)
+- **Android**: Push auf `main` baut, testet und lädt das App-Bundle in den
+  Play-Store-Track „Alpha“ (geschlossener Test). Tester:innen bekommen das
+  Update über den Play Store, bei eingeschalteter automatischer
+  Aktualisierung von selbst. Siehe
+  [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
+- **iOS**: siehe [docs/IOS_SETUP.md](docs/IOS_SETUP.md).
 
-```bash
-flutter build appbundle --release
-```
+Ablauf für ein Update: Version in `pubspec.yaml` erhöhen (die Build-Nummer
+hinter dem `+` muss steigen), `CHANGELOG.md` ergänzen, nach `main`
+mergen.
 
-### iOS
-
-```bash
-flutter build ios --release
-```
-
-## 📋 Verfügbare Apps
-
-Die App bietet Zugriff auf folgende BBZ-Dienste:
-
-1. **IServ** - Schulplattform
-2. **Moodle** - Lernplattform
-3. **Untis** - Stundenplan
-4. **BigBlueButton** - Videokonferenzen
-5. **Nextcloud** - Cloud-Speicher
-6. **OpenOlat** - E-Learning
-7. **WebMail** - E-Mail
-8. **Mahara** - E-Portfolio
-9. **Wiki** - Wissensdatenbank
-10. **HPI Schul-Cloud** - Cloud-Plattform
-
-*Hinweis: Einige Apps sind nur für Lehrkräfte sichtbar.*
-
-## 🔐 Auto-Login
-
-Die App unterstützt automatisches Einloggen in Apps:
-
-1. Bei der Ersteinrichtung Email und Passwort eingeben
-2. Passwort wird verschlüsselt gespeichert
-3. Beim Öffnen einer App werden die Credentials automatisch eingefüllt
-4. Funktioniert mit allen Standard-Login-Formularen
-
-## 🎨 Theming
-
-Die App unterstützt drei Theme-Modi:
-
-- **Hell**: Helles Design
-- **Dunkel**: Dunkles Design
-- **System**: Folgt den Systemeinstellungen
-
-Theme kann jederzeit in den Einstellungen geändert werden.
-
-## 📱 Unterstützte Plattformen
-
-- ✅ Android
-- ✅ iOS
-- ✅ Web (experimentell)
-- ✅ macOS (experimentell)
-- ✅ Linux (experimentell)
-- ✅ Windows (experimentell)
+Weitere Dokumente: [Keystore](docs/KEYSTORE_SETUP.md),
+[Play Store](docs/PLAY_STORE_SETUP.md), [GitHub Secrets](docs/GITHUB_SECRETS.md),
+[Store-Grafiken](docs/STORE_ASSETS.md),
+[Chat-Integration](docs/STASHCAT_CHAT_INTEGRATION.md),
+[Datenschutz](docs/PRIVACY_POLICY.md).
 
 ## 🤝 Contributing
 
@@ -203,53 +130,6 @@ Bei Fragen oder Problemen:
 - Email: support@bbz-rd-eck.de
 - Website: https://www.bbz-rd-eck.de
 
-## 🗺️ Roadmap
-
-### Geplante Features
-
-- [ ] Custom Apps Management (Hinzufügen/Bearbeiten eigener Apps)
-- [ ] Favoriten-System
-- [ ] App-Suche
-- [ ] Browser-Verlauf
-- [ ] Download Manager
-- [ ] Push-Benachrichtigungen
-- [ ] Offline-Modus
-- [ ] App-Reihenfolge anpassen
-- [ ] Mehrsprachigkeit (DE/EN)
-
-## 🏪 Play Store Veröffentlichung
-
-Die App kann im Google Play Store veröffentlicht werden. Eine ausführliche Dokumentation findest du im [docs/](docs/) Verzeichnis.
-
-### Schnellstart
-
-📖 **[Vollständige Dokumentation](docs/README.md)** - Kompletter Leitfaden zur Veröffentlichung
-
-### Wichtige Dokumente
-
-- **[Release-Prozess](docs/RELEASE_PROCESS.md)** - Hauptdokumentation für die Veröffentlichung
-- **[Keystore Setup](docs/KEYSTORE_SETUP.md)** - App-Signierung einrichten
-- **[Play Store Setup](docs/PLAY_STORE_SETUP.md)** - Google Play Console konfigurieren
-- **[GitHub Secrets](docs/GITHUB_SECRETS.md)** - CI/CD für automatische Deployments
-- **[Store Assets](docs/STORE_ASSETS.md)** - Screenshots und Grafiken erstellen
-
-### Automatische Deployments
-
-Nach der einmaligen Einrichtung erfolgen Updates automatisch:
-
-1. Version in `pubspec.yaml` erhöhen
-2. `CHANGELOG.md` aktualisieren
-3. Auf `main` Branch pushen
-4. GitHub Actions deployt automatisch in den Play Store (Open Testing)
-
-## 📊 Status
-
-![Build Status](https://github.com/dclausen01/bbzcloud-mobil/workflows/Build/badge.svg)
-![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
-![Flutter](https://img.shields.io/badge/flutter-3.35.6-blue.svg)
-![Platform](https://img.shields.io/badge/platform-android%20%7C%20ios-green.svg)
-
 ---
 
 Made with ❤️ by BBZ Rendsburg-Eckernförde
-

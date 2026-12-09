@@ -100,20 +100,23 @@ braucht einen Service-Account-Key.
 
 ## 6. iOS-Project-Settings (Xcode)
 
-In `ios/Runner.xcworkspace` öffnen, Target **Runner** auswählen:
+Seit Version 2.0.0 ist im Projekt schon eingetragen:
 
-1. **Signing & Capabilities → + Capability → Push Notifications**.
-2. **+ Capability → Background Modes** → Häkchen bei
-   **„Remote notifications"**.
-3. `ios/Runner/Info.plist`: einen freundlichen Usage-String für
-   `NSUserNotificationsUsageDescription` (Push erklären) ergänzen:
-   ```xml
-   <key>NSUserNotificationsUsageDescription</key>
-   <string>Damit du neue Chat-Nachrichten erhältst, wenn die App geschlossen ist.</string>
-   ```
-4. Provisioning-Profile (Distribution + Development) im Apple-Dev-Portal
-   müssen die Push-Notifications-Entitlement enthalten – nach Schritt 1 neu
-   generieren und in Xcode neu laden.
+- `ios/Runner/Runner.entitlements` mit `aps-environment` (Push Notifications),
+  verknüpft über `CODE_SIGN_ENTITLEMENTS` im Target **Runner**;
+- `UIBackgroundModes` → `remote-notification` in `ios/Runner/Info.plist`.
+
+In Xcode (`ios/Runner.xcworkspace`, Target **Runner** → Signing &
+Capabilities) nur noch prüfen:
+
+1. Das Team ist gewählt, und **Push Notifications** sowie **Background Modes →
+   Remote notifications** stehen in der Liste.
+2. Die App-ID im Apple-Dev-Portal hat die Capability Push Notifications. Bei
+   manuellem Signing danach die Provisioning-Profile neu erzeugen.
+
+Einen eigenen Berechtigungstext für Benachrichtigungen gibt es unter iOS
+nicht. Die App fragt erst nach, wenn der Chat angemeldet ist oder jemand eine
+Erinnerung für eine Aufgabe setzt.
 
 ## 7. Android-Manifest
 

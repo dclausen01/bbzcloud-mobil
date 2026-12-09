@@ -3,6 +3,7 @@
 /// Wrapt `app_badge_plus` mit defensiver Fehlerbehandlung. Wird sowohl
 /// vom ChatBridge.setBadge JS-Handler als auch vom PushService nach
 /// Empfang einer Nachricht aufgerufen.
+library;
 
 import 'package:app_badge_plus/app_badge_plus.dart';
 

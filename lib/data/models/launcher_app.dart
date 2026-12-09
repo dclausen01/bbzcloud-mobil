@@ -9,6 +9,17 @@ import 'package:flutter/material.dart';
 import 'package:bbzcloud_mobil/core/constants/app_catalog.dart';
 import 'package:bbzcloud_mobil/data/models/custom_app.dart';
 
+/// Ab 2.0 lädt die App nur noch verschlüsselte Seiten (kein Klartext-HTTP
+/// mehr erlaubt). Eigene Apps aus 1.x mit `http://` werden auf `https://`
+/// umgestellt.
+String secureUrl(String url) {
+  final trimmed = url.trim();
+  if (trimmed.toLowerCase().startsWith('http://')) {
+    return 'https://${trimmed.substring(7)}';
+  }
+  return trimmed;
+}
+
 class LauncherApp {
   const LauncherApp._({
     required this.id,
@@ -36,7 +47,7 @@ class LauncherApp {
   factory LauncherApp.custom(CustomApp c) => LauncherApp._(
     id: c.id,
     title: c.title,
-    url: c.url,
+    url: secureUrl(c.url),
     color: c.color,
     icon: c.icon,
     custom: c,

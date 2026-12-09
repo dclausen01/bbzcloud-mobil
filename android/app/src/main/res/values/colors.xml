@@ -2,4 +2,5 @@
 <resources>
     <!-- Tint applied to the monochrome notification icon (Android API ≥ 23). -->
     <color name="notification_color">#3880FF</color>
+	<color name="ic_launcher_background">#FFFFFF</color>
 </resources>

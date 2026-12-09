@@ -1,6 +1,5 @@
 /// BBZCloud Mobile - Custom App Model
-/// 
-/// @version 0.1.0
+library;
 
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -64,7 +63,7 @@ class CustomApp {
       'id': id,
       'title': title,
       'url': url,
-      'color': color.value.toString(),
+      'color': color.toARGB32().toString(),
       'icon': icon.codePoint.toString(),
       if (userId != null) 'user_id': userId,
       'order_index': orderIndex,

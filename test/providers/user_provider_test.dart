@@ -1,8 +1,7 @@
 /// BBZCloud Mobile - User Provider Tests
-/// 
+///
 /// Unit tests for UserProvider
-/// 
-/// @version 0.1.0
+library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

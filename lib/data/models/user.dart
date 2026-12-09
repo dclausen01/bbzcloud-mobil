@@ -1,6 +1,5 @@
 /// BBZCloud Mobile - User Model
-/// 
-/// @version 0.1.0
+library;
 
 import 'package:bbzcloud_mobil/core/constants/app_config.dart';
 import 'package:bbzcloud_mobil/core/utils/validators.dart';

@@ -1,8 +1,7 @@
 /// BBZCloud Mobile - Custom Exceptions
-/// 
+///
 /// Defines custom exception classes for better error handling
-/// 
-/// @version 0.1.0
+library;
 
 /// Base exception class for all app exceptions
 abstract class AppException implements Exception {

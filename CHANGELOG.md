@@ -5,6 +5,48 @@ Alle wichtigen Änderungen an diesem Projekt werden in dieser Datei dokumentiert
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.0.0] - 2026-12-09
+
+Großes Update: gleicher Stand wie die Desktop-App BBZ Cloud 2.6.2 und
+eine neue, einfachere Bedienung.
+
+### Neu
+- Startseite mit vier Bereichen: Chat, Apps, Aufgaben, Mehr (Tablet:
+  Leiste links)
+- Bis zu vier Apps bleiben im Hintergrund geöffnet, ohne neu zu laden
+- App-Katalog wie in der Desktop-App 2.6.2, eigene Apps, Reihenfolge und
+  Sichtbarkeit einstellbar
+- Rolle (Schüler:in/Lehrkraft) wird aus der E-Mail-Adresse erkannt
+- Zugangsdaten für WebUntis, Schulportal SH und BigBlueButton getrennt
+  einstellbar
+- Aufgaben mit Erinnerungen, Fälligkeit, Ordnern, Wischen zum Abhaken
+  und Löschen (mit „Rückgängig“)
+- Seite „Mehr“ mit Design (hell, dunkel, System), Systemfarben ab
+  Android 12, Zoom für Chat und Apps, „Chat neu anmelden“
+- Ungelesen-Zähler am App-Symbol, Benachrichtigungen führen direkt in
+  die Unterhaltung
+
+### Verbessert
+- Automatische Anmeldung in den Apps zuverlässiger und abgesichert:
+  Zugangsdaten nur auf den freigegebenen Seiten, Abbruch nach
+  Fehlversuchen
+- Downloads aus Chat und Apps mit richtigem Dateinamen, Fortschritt und
+  Öffnen-Knopf
+- Zurück-Taste und -Geste einheitlich (App → Chat → App verlassen)
+- Statusleiste passt sich dem Design an
+
+### Behoben
+- Aufgaben gingen beim Umsortieren mit aktivem Filter verloren
+- Heute fällige Aufgaben wurden als überfällig angezeigt
+- „Alle Daten löschen“ blieb am Ladekreis hängen
+- Chat-Token und Push-Token erscheinen nicht mehr im Protokoll
+
+### Technisch
+- Nur noch verschlüsselte Verbindungen (HTTPS); eigene Apps mit http://
+  werden auf https:// umgestellt
+- iOS: Push-Berechtigung (Entitlements), App-Name „BBZ Cloud“, keine
+  Ausnahme mehr für unverschlüsselte Verbindungen
+
 ## [1.3.1] - 2026-07-05
 
 ### Behoben

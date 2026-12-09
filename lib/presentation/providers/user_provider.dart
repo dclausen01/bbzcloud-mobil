@@ -1,8 +1,7 @@
 /// BBZCloud Mobile - User Provider
-/// 
+///
 /// State management for current user
-/// 
-/// @version 0.1.0
+library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bbzcloud_mobil/core/constants/app_config.dart';
