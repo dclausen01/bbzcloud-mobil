@@ -56,8 +56,27 @@ jobs:
           echo "build_name=${VERSION%%+*}" >> "$GITHUB_OUTPUT"
           echo "build_number=${VERSION##*+}" >> "$GITHUB_OUTPUT"
 
+      # Flutter zeigt bei Fehlern nur einen allgemeinen Hinweis; die
+      # eigentlichen Xcode-Meldungen stehen im ausführlichen Protokoll.
       - name: Build iOS (ohne Signatur)
-        run: flutter build ios --release --no-codesign
+        run: |
+          LOG="$RUNNER_TEMP/ios-build.log"
+          if ! flutter build ios --release --no-codesign --verbose > "$LOG" 2>&1; then
+            echo "::group::Fehlermeldungen aus Xcode"
+            grep -n -E "error:|\*\* BUILD FAILED|The following build commands failed|PhaseScriptExecution|Command .* failed" "$LOG" | head -100
+            echo "::endgroup::"
+            tail -200 "$LOG"
+            exit 1
+          fi
+          tail -15 "$LOG"
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ios-build-log
+          path: ${{ runner.temp }}/ios-build.log
+          retention-days: 7
 
       - name: Hinweis auf fehlende Secrets
         if: env.DEPLOY == 'true' && env.HAS_SIGNING != 'true'
