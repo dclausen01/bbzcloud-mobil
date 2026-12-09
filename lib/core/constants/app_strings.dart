@@ -66,8 +66,8 @@ class AppStrings {
   static const account = 'Konto';
   static const about = 'Über';
   static const version = 'Version';
-  static const webviewZoom = 'Zoomstufe';
-  static const webviewZoomHint = 'Schriftgröße und Bedienelemente in allen Apps';
+  static const webviewZoom = 'Zoom in den Apps';
+  static const webviewZoomHint = 'Schrift und Bedienelemente in Chat und Apps';
 
   // Apps
   static const allApps = 'Alle Apps';
@@ -104,6 +104,7 @@ class StorageKeys {
   static const appVisibility = 'app_visibility';
   static const favoriteApps = 'favorite_apps';
   static const webviewZoom = 'webview_zoom';
+  static const useDynamicColor = 'use_dynamic_color';
 
   // Secure credentials
   static const credentialEmail = 'email';

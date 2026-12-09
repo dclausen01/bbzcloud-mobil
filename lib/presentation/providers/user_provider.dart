@@ -20,6 +20,9 @@ class UserNotifier extends StateNotifier<AsyncValue<User?>> {
     _loadUser();
   }
 
+  /// Mit festem Nutzer, ohne aus der Datenbank zu laden (Tests).
+  UserNotifier.withUser(User? user) : super(AsyncValue.data(user));
+
   final _database = DatabaseService.instance;
 
   /// Load current user from database

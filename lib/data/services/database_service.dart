@@ -450,6 +450,9 @@ class DatabaseService {
 
   /// Delete database (for testing or reset)
   Future<void> deleteDatabase() async {
+    final open = _database;
+    _database = null;
+    if (open != null && open.isOpen) await open.close();
     final databasePath = await getDatabasesPath();
     final path = join(databasePath, AppConfig.databaseName);
     await databaseFactory.deleteDatabase(path);

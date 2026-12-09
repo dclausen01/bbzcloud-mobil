@@ -21,6 +21,7 @@ import 'package:bbzcloud_mobil/core/utils/platform_utils.dart';
 import 'package:bbzcloud_mobil/presentation/providers/apps_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/home_provider.dart';
+import 'package:bbzcloud_mobil/presentation/providers/todo_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
 import 'package:bbzcloud_mobil/presentation/screens/apps_screen.dart';
@@ -259,6 +260,12 @@ class _DestinationIcon extends ConsumerWidget {
         homeControllerProvider.select((h) => h.openApps.length),
       );
       return Badge(isLabelVisible: open > 0, label: Text('$open'), child: icon);
+    }
+    if (destination.tab == HomeTab.todos) {
+      // Heute fällige und überfällige Aufgaben. Lädt die Aufgaben schon
+      // beim Start, dabei werden auch die Erinnerungen abgeglichen.
+      final due = ref.watch(dueTodoCountProvider);
+      return Badge(isLabelVisible: due > 0, label: Text('$due'), child: icon);
     }
     return icon;
   }

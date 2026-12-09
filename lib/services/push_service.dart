@@ -31,7 +31,9 @@ import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
 import 'package:bbzcloud_mobil/data/services/chat_auth_service.dart';
 import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
+import 'package:bbzcloud_mobil/presentation/providers/home_provider.dart';
 import 'package:bbzcloud_mobil/services/app_icon_badge.dart';
+import 'package:bbzcloud_mobil/services/reminder_service.dart';
 
 const String _androidChannelId = 'bbz_chat_messages';
 const String _androidChannelName = 'Chat-Nachrichten';
@@ -165,52 +167,77 @@ class PushService {
   /// Has to be called from `main()` after `Firebase.initializeApp()`.
   /// [container] is the root ProviderContainer (or a ref-derived one)
   /// used to push deeplinks into [chatStateProvider].
+  ///
+  /// Lokale Benachrichtigungen (auch Aufgaben-Erinnerungen) werden zuerst
+  /// eingerichtet, damit sie auch ohne Firebase funktionieren.
   Future<void> init(ProviderContainer container) async {
     if (_initialised) return;
     _initialised = true;
     _container = container;
 
-    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-
-    await _initLocalNotifications();
-
-    // Foreground messages → render a local notification + bump state.
-    FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
-
-    // App was background, user tapped the notification → deeplink.
-    FirebaseMessaging.onMessageOpenedApp.listen(_handleMessageOpenedApp);
-
-    // App was terminated, FCM message launched it → check for a stashed
-    // initial message and replay the deeplink once the chat is ready.
-    final initial = await FirebaseMessaging.instance.getInitialMessage();
-    if (initial != null) {
-      _handleMessageOpenedApp(initial);
-    }
-
-    // App was terminated, *Local*-Notification (vom Background-Isolate
-    // gerendert, weil der Server data-only schickt) launched die App →
-    // Payload aus den NotificationAppLaunchDetails holen und Deeplink
-    // einspeisen. Ohne diesen Pfad wuerde ein Tap auf eine BG-Local-
-    // Notification zwar die App oeffnen, aber den Chat nicht aufs
-    // richtige Channel/DM navigieren.
     try {
-      final launch = await _local.getNotificationAppLaunchDetails();
-      if (launch?.didNotificationLaunchApp == true) {
-        final payload = launch!.notificationResponse?.payload;
-        if (payload != null && payload.isNotEmpty) {
-          _handleLocalNotificationLaunchPayload(payload);
-        }
-      }
+      await _initLocalNotifications();
+      _localReady = true;
     } catch (e) {
-      logger.warning('getNotificationAppLaunchDetails failed: $e');
+      logger.warning('Lokale Benachrichtigungen nicht verfügbar: $e');
     }
 
-    // Token rotation – re-register every time FCM hands us a new token.
-    FirebaseMessaging.instance.onTokenRefresh.listen((token) {
-      _currentToken = token;
-      unawaited(_registerCurrentToken());
-    });
+    // App war beendet, der Tipp auf eine lokale Benachrichtigung hat sie
+    // gestartet (vom Hintergrund-Isolate gerendert, weil der Server
+    // data-only schickt, oder eine Aufgaben-Erinnerung) → Nutzlast aus den
+    // NotificationAppLaunchDetails holen. Ohne diesen Pfad würde die App
+    // zwar starten, aber nicht an die richtige Stelle springen.
+    if (_localReady) {
+      try {
+        final launch = await _local.getNotificationAppLaunchDetails();
+        if (launch?.didNotificationLaunchApp == true) {
+          final payload = launch!.notificationResponse?.payload;
+          if (payload != null && payload.isNotEmpty) {
+            _handleLocalNotificationLaunchPayload(payload);
+          }
+        }
+      } catch (e) {
+        logger.warning('getNotificationAppLaunchDetails failed: $e');
+      }
+    }
+
+    try {
+      FirebaseMessaging.onBackgroundMessage(
+        _firebaseMessagingBackgroundHandler,
+      );
+
+      // Foreground messages → render a local notification + bump state.
+      FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
+
+      // App was background, user tapped the notification → deeplink.
+      FirebaseMessaging.onMessageOpenedApp.listen(_handleMessageOpenedApp);
+
+      // App was terminated, FCM message launched it → check for a stashed
+      // initial message and replay the deeplink once the chat is ready.
+      final initial = await FirebaseMessaging.instance.getInitialMessage();
+      if (initial != null) {
+        _handleMessageOpenedApp(initial);
+      }
+
+      // Token rotation – re-register every time FCM hands us a new token.
+      FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+        _currentToken = token;
+        unawaited(_registerCurrentToken());
+      });
+      _firebaseReady = true;
+    } catch (e) {
+      logger.warning('Firebase Messaging nicht verfügbar: $e');
+    }
   }
+
+  bool _localReady = false;
+  bool _firebaseReady = false;
+
+  /// Das gemeinsame Plugin für lokale Benachrichtigungen.
+  FlutterLocalNotificationsPlugin get localNotifications => _local;
+
+  /// Ob [localNotifications] eingerichtet ist.
+  bool get localNotificationsReady => _localReady;
 
   Future<void> _initLocalNotifications() async {
     const androidInit = AndroidInitializationSettings('ic_stat_notify');
@@ -237,13 +264,14 @@ class PushService {
         importance: Importance.high,
       ),
     );
+    await androidImpl?.createNotificationChannel(ReminderService.channel);
   }
 
   /// Asks the OS for notification permission and, if granted, fetches
   /// the FCM token and registers it with the BBZ chat server. Safe to
   /// call multiple times.
   Future<void> requestPermissionAndRegister() async {
-    if (!_initialised) {
+    if (!_firebaseReady) {
       logger.warning('PushService not initialised – skip register.');
       return;
     }
@@ -276,6 +304,7 @@ class PushService {
   /// Sends `DELETE /api/push-tokens/<token>`, then forgets the token
   /// locally. Called from performChatLogout.
   Future<void> unregister() async {
+    if (!_firebaseReady) return;
     final token = _currentToken;
     final mobileToken =
         await CredentialService.instance.loadChatMobileToken();
@@ -349,7 +378,7 @@ class PushService {
     required String body,
     String? deeplink,
   }) async {
-    if (!_initialised) return;
+    if (!_localReady) return;
     try {
       await _local.show(
         Object.hash(title, body, DateTime.now().millisecondsSinceEpoch) &
@@ -428,6 +457,11 @@ class PushService {
   void _handleLocalNotificationLaunchPayload(String payload) {
     try {
       final json = jsonDecode(payload) as Map<String, dynamic>;
+      if (json.containsKey('todo')) {
+        // Aufgaben-Erinnerung → Aufgaben zeigen.
+        _container?.read(homeControllerProvider).selectTab(HomeTab.todos);
+        return;
+      }
       final deeplink = json['deeplink']?.toString();
       if (deeplink != null && deeplink.isNotEmpty) {
         _container

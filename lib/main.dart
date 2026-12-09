@@ -1,7 +1,7 @@
-/// BBZCloud Mobile - Main Entry Point
-///
-/// @version 0.1.0
+/// BBZ Cloud Mobile - Einstieg
+library;
 
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -80,7 +80,30 @@ class BBZCloudApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(settingsProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final useDynamic = ref.watch(useDynamicColorProvider);
 
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        final system =
+            useDynamic && lightDynamic != null && darkDynamic != null;
+        return _app(
+          ref,
+          settingsAsync: settingsAsync,
+          themeMode: themeMode,
+          light: AppTheme.light(system ? lightDynamic.harmonized() : null),
+          dark: AppTheme.dark(system ? darkDynamic.harmonized() : null),
+        );
+      },
+    );
+  }
+
+  Widget _app(
+    WidgetRef ref, {
+    required AsyncValue<SettingsState> settingsAsync,
+    required ThemeMode themeMode,
+    required ThemeData light,
+    required ThemeData dark,
+  }) {
     return MaterialApp(
       title: AppStrings.appTitle,
       debugShowCheckedModeBanner: false,
@@ -105,9 +128,11 @@ class BBZCloudApp extends ConsumerWidget {
       ],
 
       // Theme
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: light,
+      darkTheme: dark,
       themeMode: themeMode,
+      builder: (context, child) =>
+          _SystemBars(child: child ?? const SizedBox.shrink()),
 
       // Home - Show loading, welcome or home screen
       home: settingsAsync.when(
@@ -137,6 +162,32 @@ class BBZCloudApp extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Symbole in Status- und Navigationsleiste passend zum Design. Seiten mit
+/// AppBar setzen das selbst; der Chat hat keine und zeichnet bis unter die
+/// Statusleiste. Ohne das blieben die Symbole im dunklen Design dunkel.
+class _SystemBars extends StatelessWidget {
+  const _SystemBars({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final icons = dark ? Brightness.light : Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: icons,
+        statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness: icons,
+      ),
+      child: child,
     );
   }
 }
