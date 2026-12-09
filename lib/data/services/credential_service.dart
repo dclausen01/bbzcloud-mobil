@@ -1,240 +1,155 @@
-/// BBZCloud Mobile - Credential Service
-/// 
-/// Secure credential storage using flutter_secure_storage
-/// 
-/// @version 0.1.0
+/// BBZ Cloud Mobile - Zugangsdaten-Speicher
+///
+/// Liegt im sicheren Speicher des Geräts (Android Keystore / iOS Keychain).
+library;
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import 'package:bbzcloud_mobil/core/constants/app_strings.dart';
+import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
 import 'package:bbzcloud_mobil/data/models/credentials.dart';
 
 class CredentialService {
-  static final CredentialService instance = CredentialService._internal();
-  
   CredentialService._internal();
+  static final CredentialService instance = CredentialService._internal();
 
   final _storage = const FlutterSecureStorage(
-    aOptions: AndroidOptions(
-      encryptedSharedPreferences: true,
-    ),
-    iOptions: IOSOptions(
-      accessibility: KeychainAccessibility.first_unlock,
-    ),
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
   );
 
-  // ============================================================================
-  // SAVE OPERATIONS
-  // ============================================================================
-
-  /// Save all credentials
-  Future<void> saveCredentials(Credentials credentials) async {
-    if (credentials.email != null) {
-      await _storage.write(
-        key: StorageKeys.credentialEmail,
-        value: credentials.email,
-      );
-    }
-
-    if (credentials.password != null) {
-      await _storage.write(
-        key: StorageKeys.credentialPassword,
-        value: credentials.password,
-      );
-    }
-
-    if (credentials.securityPassword != null) {
-      await _storage.write(
-        key: StorageKeys.credentialSecurityPassword,
-        value: credentials.securityPassword,
-      );
-    }
-
-    if (credentials.bbbPassword != null) {
-      await _storage.write(
-        key: StorageKeys.credentialBbbPassword,
-        value: credentials.bbbPassword,
-      );
-    }
-
-    if (credentials.webuntisEmail != null) {
-      await _storage.write(
-        key: StorageKeys.credentialWebuntisEmail,
-        value: credentials.webuntisEmail,
-      );
-    }
-
-    if (credentials.webuntisPassword != null) {
-      await _storage.write(
-        key: StorageKeys.credentialWebuntisPassword,
-        value: credentials.webuntisPassword,
-      );
-    }
-  }
-
-  /// Save email only
-  Future<void> saveEmail(String email) async {
-    await _storage.write(
-      key: StorageKeys.credentialEmail,
-      value: email,
+  /// Speichert alle Felder. Leere oder `null`-Felder werden gelöscht –
+  /// bei den Zusatz-Passwörtern heißt das "wie Hauptpasswort".
+  Future<void> saveCredentials(Credentials c) async {
+    await _put(StorageKeys.credentialEmail, c.email?.trim());
+    await _put(StorageKeys.credentialPassword, c.password);
+    await _putUnlessMain(
+      StorageKeys.credentialSecurityPassword,
+      c.securityPassword,
+      c.password,
+    );
+    await _putUnlessMain(
+      StorageKeys.credentialBbbPassword,
+      c.bbbPassword,
+      c.password,
+    );
+    await _put(
+      StorageKeys.credentialWebuntisUsername,
+      c.webuntisUsername?.trim(),
+    );
+    await _putUnlessMain(
+      StorageKeys.credentialWebuntisPassword,
+      c.webuntisPassword,
+      c.password,
+    );
+    await _put(
+      StorageKeys.credentialSchulportalUsername,
+      c.schulportalUsername?.trim(),
+    );
+    await _putUnlessMain(
+      StorageKeys.credentialSchulportalPassword,
+      c.schulportalPassword,
+      c.password,
     );
   }
 
-  /// Save password only
-  Future<void> savePassword(String password) async {
-    await _storage.write(
-      key: StorageKeys.credentialPassword,
-      value: password,
-    );
-  }
-
-  /// Save BBB password
-  Future<void> saveBbbPassword(String password) async {
-    await _storage.write(
-      key: StorageKeys.credentialBbbPassword,
-      value: password,
-    );
-  }
-
-  /// Save WebUntis credentials
-  Future<void> saveWebuntisCredentials({
-    String? email,
-    String? password,
-  }) async {
-    if (email != null) {
-      await _storage.write(
-        key: StorageKeys.credentialWebuntisEmail,
-        value: email,
-      );
-    }
-
-    if (password != null) {
-      await _storage.write(
-        key: StorageKeys.credentialWebuntisPassword,
-        value: password,
-      );
-    }
-  }
-
-  // ============================================================================
-  // LOAD OPERATIONS
-  // ============================================================================
-
-  /// Load all credentials
   Future<Credentials> loadCredentials() async {
-    final email = await _storage.read(key: StorageKeys.credentialEmail);
-    final password = await _storage.read(key: StorageKeys.credentialPassword);
-    final securityPassword = await _storage.read(
-      key: StorageKeys.credentialSecurityPassword,
-    );
-    final bbbPassword = await _storage.read(
-      key: StorageKeys.credentialBbbPassword,
-    );
-    final webuntisEmail = await _storage.read(
-      key: StorageKeys.credentialWebuntisEmail,
-    );
-    final webuntisPassword = await _storage.read(
-      key: StorageKeys.credentialWebuntisPassword,
-    );
+    final all = await _storage.readAll();
+    String? get(String key) {
+      final v = all[key];
+      return (v == null || v.isEmpty) ? null : v;
+    }
 
     return Credentials(
-      email: email,
-      password: password,
-      securityPassword: securityPassword,
-      bbbPassword: bbbPassword,
-      webuntisEmail: webuntisEmail,
-      webuntisPassword: webuntisPassword,
+      email: get(StorageKeys.credentialEmail),
+      password: get(StorageKeys.credentialPassword),
+      securityPassword: get(StorageKeys.credentialSecurityPassword),
+      bbbPassword: get(StorageKeys.credentialBbbPassword),
+      webuntisUsername: get(StorageKeys.credentialWebuntisUsername),
+      webuntisPassword: get(StorageKeys.credentialWebuntisPassword),
+      schulportalUsername: get(StorageKeys.credentialSchulportalUsername),
+      schulportalPassword: get(StorageKeys.credentialSchulportalPassword),
     );
   }
 
-  /// Load security (encryption) password used for the chat E2E vault.
-  Future<String?> loadSecurityPassword() async {
-    return _storage.read(key: StorageKeys.credentialSecurityPassword);
+  Future<String?> loadEmail() =>
+      _storage.read(key: StorageKeys.credentialEmail);
+
+  /// Einmalige Umstellung auf das Format von 2.0.0.
+  ///
+  /// Bis 1.3 hat die App das Hauptpasswort als Kopie in die Felder für
+  /// BBB, WebUntis und Chat-Verschlüsselung geschrieben. Diese Kopien
+  /// veralten beim Passwortwechsel. Gleiche Kopien werden deshalb gelöscht
+  /// ("wie Hauptpasswort"). Außerdem war der WebUntis-Benutzername eine
+  /// E-Mail-Adresse – die ist bei WebUntis nie richtig und wird verworfen.
+  Future<void> migrate() async {
+    try {
+      final all = await _storage.readAll();
+      if (all[StorageKeys.credentialsVersion] == '2') return;
+
+      final main = all[StorageKeys.credentialPassword];
+      for (final key in const [
+        StorageKeys.credentialSecurityPassword,
+        StorageKeys.credentialBbbPassword,
+        StorageKeys.credentialWebuntisPassword,
+      ]) {
+        final v = all[key];
+        if (v == null || v.isEmpty || v == main) {
+          await _storage.delete(key: key);
+        }
+      }
+
+      final oldUntis = all[StorageKeys.legacyCredentialWebuntisEmail];
+      if (oldUntis != null &&
+          oldUntis.isNotEmpty &&
+          !oldUntis.contains('@') &&
+          (all[StorageKeys.credentialWebuntisUsername] ?? '').isEmpty) {
+        await _storage.write(
+          key: StorageKeys.credentialWebuntisUsername,
+          value: oldUntis,
+        );
+      }
+      await _storage.delete(key: StorageKeys.legacyCredentialWebuntisEmail);
+
+      await _storage.write(key: StorageKeys.credentialsVersion, value: '2');
+      logger.info('Zugangsdaten auf Format 2 umgestellt');
+    } catch (e, st) {
+      logger.error('Umstellung der Zugangsdaten fehlgeschlagen', e, st);
+    }
   }
 
-  /// Load email only
-  Future<String?> loadEmail() async {
-    return await _storage.read(key: StorageKeys.credentialEmail);
-  }
+  /// Löscht alles im sicheren Speicher (Zugangsdaten und Chat-Token).
+  Future<void> clearAll() => _storage.deleteAll();
 
-  /// Load password only
-  Future<String?> loadPassword() async {
-    return await _storage.read(key: StorageKeys.credentialPassword);
-  }
-
-  /// Load BBB password
-  Future<String?> loadBbbPassword() async {
-    return await _storage.read(key: StorageKeys.credentialBbbPassword);
-  }
-
-  /// Load WebUntis email
-  Future<String?> loadWebuntisEmail() async {
-    return await _storage.read(key: StorageKeys.credentialWebuntisEmail);
-  }
-
-  /// Load WebUntis password
-  Future<String?> loadWebuntisPassword() async {
-    return await _storage.read(key: StorageKeys.credentialWebuntisPassword);
-  }
-
-  // ============================================================================
-  // DELETE OPERATIONS
-  // ============================================================================
-
-  /// Delete specific credential
-  Future<void> deleteCredential(String key) async {
-    await _storage.delete(key: key);
-  }
-
-  /// Delete all credentials
-  Future<void> deleteAllCredentials() async {
-    await _storage.delete(key: StorageKeys.credentialEmail);
-    await _storage.delete(key: StorageKeys.credentialPassword);
-    await _storage.delete(key: StorageKeys.credentialSecurityPassword);
-    await _storage.delete(key: StorageKeys.credentialBbbPassword);
-    await _storage.delete(key: StorageKeys.credentialWebuntisEmail);
-    await _storage.delete(key: StorageKeys.credentialWebuntisPassword);
-  }
-
-  /// Clear all secure storage (dangerous!)
-  Future<void> clearAll() async {
-    await _storage.deleteAll();
-  }
-
-  // ============================================================================
-  // UTILITY OPERATIONS
-  // ============================================================================
-
-  /// Check if credentials exist
   Future<bool> hasCredentials() async {
     final email = await loadEmail();
     return email != null && email.isNotEmpty;
   }
 
-  /// Check if specific credential exists
-  Future<bool> hasCredential(String key) async {
-    final value = await _storage.read(key: key);
-    return value != null && value.isNotEmpty;
+  // --- Chat-Token -----------------------------------------------------------
+
+  /// Langlebiges Token von /api/auth/mobile-login.
+  Future<void> saveChatMobileToken(String token) =>
+      _storage.write(key: StorageKeys.chatMobileToken, value: token);
+
+  Future<String?> loadChatMobileToken() =>
+      _storage.read(key: StorageKeys.chatMobileToken);
+
+  Future<void> deleteChatMobileToken() =>
+      _storage.delete(key: StorageKeys.chatMobileToken);
+
+  // --- intern -------------------------------------------------------------------
+
+  Future<void> _put(String key, String? value) async {
+    if (value == null || value.isEmpty) {
+      await _storage.delete(key: key);
+    } else {
+      await _storage.write(key: key, value: value);
+    }
   }
 
-  /// Get all keys (for debugging)
-  Future<Map<String, String>> readAll() async {
-    return await _storage.readAll();
-  }
-
-  // ============================================================================
-  // CHAT MOBILE TOKEN
-  // ============================================================================
-
-  /// Save the long-lived mobile token returned by /api/auth/mobile-login.
-  Future<void> saveChatMobileToken(String token) async {
-    await _storage.write(key: StorageKeys.chatMobileToken, value: token);
-  }
-
-  Future<String?> loadChatMobileToken() async {
-    return _storage.read(key: StorageKeys.chatMobileToken);
-  }
-
-  Future<void> deleteChatMobileToken() async {
-    await _storage.delete(key: StorageKeys.chatMobileToken);
-  }
+  /// Ein Zusatz-Passwort, das dem Hauptpasswort gleicht, wird nicht
+  /// gespeichert – sonst veraltet es beim nächsten Passwortwechsel.
+  Future<void> _putUnlessMain(String key, String? value, String? main) =>
+      _put(key, value == main ? null : value);
 }

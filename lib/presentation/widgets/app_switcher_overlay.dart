@@ -7,9 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:bbzcloud_mobil/core/constants/navigation_apps.dart';
 import 'package:bbzcloud_mobil/core/theme/app_theme.dart';
-import 'package:bbzcloud_mobil/data/models/custom_app.dart';
 import 'package:bbzcloud_mobil/data/models/todo.dart';
 import 'package:bbzcloud_mobil/presentation/providers/apps_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
@@ -274,27 +272,12 @@ class AppSwitcherOverlay extends ConsumerWidget {
 
                     final app = apps[index - 3];
 
-                    String id, title, url;
-                    Color color;
-                    IconData icon;
-                    bool requiresAuth = false;
-
-                    if (app is AppItem) {
-                      id = app.id;
-                      title = app.title;
-                      url = app.url;
-                      color = app.color;
-                      icon = app.icon;
-                      requiresAuth = app.requiresAuth;
-                    } else if (app is CustomApp) {
-                      id = app.id;
-                      title = app.title;
-                      url = app.url;
-                      color = app.color;
-                      icon = app.icon;
-                    } else {
-                      return const SizedBox.shrink();
-                    }
+                    final id = app.id;
+                    final title = app.title;
+                    final url = app.url;
+                    final color = app.color;
+                    final icon = app.icon;
+                    final requiresAuth = app.hasAutoLogin;
 
                     final isInStack = webViewStack.hasWebView(id);
 

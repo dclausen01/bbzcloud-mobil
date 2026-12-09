@@ -585,15 +585,11 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
   Future<void> _injectDirectChatLogin() async {
     final c = _controller;
     if (c == null) return;
-    final creds = CredentialService.instance;
-    final email = await creds.loadEmail();
-    final password = await creds.loadPassword();
+    final all = await CredentialService.instance.loadCredentials();
+    final email = all.email;
+    final password = all.password;
     if (email == null || password == null || password.isEmpty) return;
-    final securityPassword = await creds.loadSecurityPassword();
-    final secPwd =
-        (securityPassword != null && securityPassword.isNotEmpty)
-            ? securityPassword
-            : password;
+    final secPwd = all.effectiveSecurityPassword ?? password;
 
     try {
       // Rückgabewerte:
@@ -672,16 +668,15 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
   /// Loest danach die Push-Registrierung aus.
   Future<void> _fetchAndStoreMobileToken() async {
     final creds = CredentialService.instance;
-    final email = await creds.loadEmail();
-    final password = await creds.loadPassword();
+    final all = await creds.loadCredentials();
+    final email = all.email;
+    final password = all.password;
     if (email == null || password == null || password.isEmpty) return;
-    final securityPassword = await creds.loadSecurityPassword();
     try {
       final token = await ChatAuthService.instance.mobileLogin(
         email: email,
         password: password,
-        securityPassword:
-            (securityPassword?.isNotEmpty ?? false) ? securityPassword : password,
+        securityPassword: all.effectiveSecurityPassword,
       );
       await creds.saveChatMobileToken(token);
       logger.info('mobile-login OK (mobileToken len=${token.length})');
@@ -718,21 +713,19 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
       await creds.deleteChatMobileToken();
     }
 
-    final email = await creds.loadEmail();
-    final password = await creds.loadPassword();
+    final all = await creds.loadCredentials();
+    final email = all.email;
+    final password = all.password;
     if (email == null || password == null || password.isEmpty) {
       // Kein Passwort gespeichert → der Chat-Login-Screen springt ein.
       return null;
     }
 
-    final securityPassword = await creds.loadSecurityPassword();
-
     try {
       final token = await ChatAuthService.instance.mobileLogin(
         email: email,
         password: password,
-        securityPassword:
-            securityPassword?.isNotEmpty == true ? securityPassword : password,
+        securityPassword: all.effectiveSecurityPassword,
       );
       await creds.saveChatMobileToken(token);
       return token;

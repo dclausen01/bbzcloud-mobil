@@ -1,26 +1,19 @@
-/// BBZCloud Mobile - Apps Manage Screen
+/// BBZ Cloud Mobile - Apps verwalten
 ///
-/// Replaces the in-line edit mode that used to live inside the home grid.
-/// Offers reorder, visibility toggle and edit/delete for custom apps in one
-/// dedicated screen reachable from the drawer.
+/// Reihenfolge per Ziehen, Sichtbarkeit per Schalter, eigene Apps
+/// hinzufügen, bearbeiten und löschen.
+library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:bbzcloud_mobil/core/constants/navigation_apps.dart';
-import 'package:bbzcloud_mobil/core/theme/app_theme.dart';
-import 'package:bbzcloud_mobil/data/models/custom_app.dart';
+import 'package:bbzcloud_mobil/data/models/launcher_app.dart';
 import 'package:bbzcloud_mobil/presentation/providers/apps_provider.dart';
+import 'package:bbzcloud_mobil/presentation/widgets/app_icon.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/custom_app_dialog.dart';
 
 class AppsManageScreen extends ConsumerWidget {
   const AppsManageScreen({super.key});
-
-  String _appId(dynamic app) {
-    if (app is AppItem) return app.id;
-    if (app is CustomApp) return app.id;
-    return '';
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,44 +21,50 @@ class AppsManageScreen extends ConsumerWidget {
     final settings = ref.watch(appSettingsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Apps verwalten'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            tooltip: 'Eigene App hinzufügen',
-            onPressed: () => showDialog(
-              context: context,
-              builder: (_) => const CustomAppDialog(),
-            ),
-          ),
-        ],
+      appBar: AppBar(title: const Text('Apps verwalten')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => showDialog(
+          context: context,
+          builder: (_) => const CustomAppDialog(),
+        ),
+        icon: const Icon(Icons.add),
+        label: const Text('Eigene App'),
       ),
       body: apps.isEmpty
           ? const Center(child: Text('Keine Apps verfügbar'))
           : ReorderableListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              padding: const EdgeInsets.only(top: 8, bottom: 96),
+              header: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  'Zum Sortieren gedrückt halten und ziehen. Ausgeblendete '
+                  'Apps erscheinen nicht auf der Apps-Seite.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
               itemCount: apps.length,
               onReorder: (oldIndex, newIndex) {
                 if (oldIndex < newIndex) newIndex -= 1;
-                final reordered = List<dynamic>.from(apps);
-                final item = reordered.removeAt(oldIndex);
-                reordered.insert(newIndex, item);
-                ref
-                    .read(appSettingsProvider.notifier)
-                    .reorderApps(reordered.map(_appId).toList());
+                final ids = apps.map((a) => a.id).toList();
+                final moved = ids.removeAt(oldIndex);
+                ids.insert(newIndex, moved);
+                ref.read(appSettingsProvider.notifier).reorderApps(ids);
               },
               itemBuilder: (context, index) {
                 final app = apps[index];
-                final id = _appId(app);
-                final visible = settings.isVisible(id);
+                final visible = settings.isVisible(
+                  app.id,
+                  fallback: app.visibleByDefault,
+                );
                 return _Row(
-                  key: ValueKey(id),
+                  key: ValueKey(app.id),
                   app: app,
                   visible: visible,
-                  onToggleVisibility: () => ref
+                  onVisibleChanged: (v) => ref
                       .read(appSettingsProvider.notifier)
-                      .toggleVisibility(id),
+                      .setVisible(app.id, v),
                 );
               },
             ),
@@ -78,117 +77,74 @@ class _Row extends ConsumerWidget {
     super.key,
     required this.app,
     required this.visible,
-    required this.onToggleVisibility,
+    required this.onVisibleChanged,
   });
 
-  final dynamic app;
+  final LauncherApp app;
   final bool visible;
-  final VoidCallback onToggleVisibility;
+  final ValueChanged<bool> onVisibleChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final String title;
-    final Color color;
-    final IconData icon;
-    final bool isCustom;
-
-    if (app is AppItem) {
-      title = (app as AppItem).title;
-      color = (app as AppItem).color;
-      icon = (app as AppItem).icon;
-      isCustom = false;
-    } else if (app is CustomApp) {
-      title = (app as CustomApp).title;
-      color = (app as CustomApp).color;
-      icon = (app as CustomApp).icon;
-      isCustom = true;
-    } else {
-      return const SizedBox.shrink();
-    }
-
-    return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outline.withOpacity(
-                visible ? 0.3 : 0.1,
-              ),
-        ),
-      ),
-      child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: color, size: 22),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(color: visible ? null : Colors.grey),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: Icon(
-                visible ? Icons.visibility : Icons.visibility_off,
-                color: visible
-                    ? Theme.of(context).colorScheme.primary
-                    : Colors.grey,
-              ),
-              tooltip: visible ? 'Ausblenden' : 'Einblenden',
-              onPressed: onToggleVisibility,
-            ),
-            if (isCustom) ...[
-              IconButton(
-                icon: const Icon(Icons.edit, size: 20),
-                color: Colors.blue,
-                tooltip: 'Bearbeiten',
-                onPressed: () => showDialog(
-                  context: context,
-                  builder: (_) =>
-                      CustomAppDialog(existingApp: app as CustomApp),
+    final custom = app.custom;
+    return ListTile(
+      leading: AppIcon.of(app, size: 40, dimmed: !visible),
+      title: Text(app.title),
+      subtitle: custom != null
+          ? const Text('Eigene App')
+          : (app.description != null ? Text(app.description!) : null),
+      onTap: custom == null
+          ? () => onVisibleChanged(!visible)
+          : () => showModalBottomSheet<void>(
+              context: context,
+              showDragHandle: true,
+              builder: (sheetContext) => SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.edit_outlined),
+                      title: const Text('Bearbeiten'),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        showDialog(
+                          context: context,
+                          builder: (_) => CustomAppDialog(existingApp: custom),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: Icon(
+                        Icons.delete_outline,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      title: const Text('Löschen'),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _confirmDelete(context, ref);
+                      },
+                    ),
+                  ],
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.delete, size: 20),
-                color: Colors.red,
-                tooltip: 'Löschen',
-                onPressed: () => _confirmDelete(context, ref, app as CustomApp),
-              ),
-            ],
-          ],
-        ),
-      ),
+            ),
+      trailing: Switch(value: visible, onChanged: onVisibleChanged),
     );
   }
 
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    CustomApp app,
-  ) async {
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Custom App löschen?'),
-        content: Text('Möchten Sie "${app.title}" wirklich löschen?'),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eigene App löschen?'),
+        content: Text('„${app.title}“ wird entfernt.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Abbrechen'),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Löschen'),
           ),
         ],

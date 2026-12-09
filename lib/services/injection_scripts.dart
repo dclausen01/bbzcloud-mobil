@@ -826,10 +826,10 @@ class InjectionScripts {
         return getMoodleInjection(email, password);
       
       case 'webuntis':
-        // Use WebUntis-specific credentials if available, otherwise fallback to email
-        final untisEmail = webuntisEmail ?? email;
-        final untisPassword = webuntisPassword ?? password;
-        return getWebuntisInjection(untisEmail, untisPassword);
+        // Nur mit eigenem WebUntis-Benutzernamen: die Schul-E-Mail ist bei
+        // WebUntis nie der Benutzername.
+        if (webuntisEmail == null || webuntisEmail.isEmpty) return null;
+        return getWebuntisInjection(webuntisEmail, webuntisPassword ?? password);
       
       case 'schulcloud':
         // Re-enabled with cookie backup/restore script

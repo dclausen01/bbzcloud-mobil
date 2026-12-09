@@ -15,7 +15,8 @@ import 'package:bbzcloud_mobil/services/chat_bridge.dart';
 import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/log_viewer_screen.dart';
-import 'package:bbzcloud_mobil/presentation/widgets/credentials_dialog.dart';
+import 'package:bbzcloud_mobil/presentation/providers/app_info_provider.dart';
+import 'package:bbzcloud_mobil/presentation/screens/credentials_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -291,10 +292,14 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: Text('${AppStrings.version} ${AppConfig.appVersion}'),
-            subtitle: const Text(AppConfig.appName),
+          Consumer(
+            builder: (context, ref, _) => ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(
+                '${AppStrings.version} ${ref.watch(appVersionLabelProvider)}',
+              ),
+              subtitle: const Text(AppConfig.appName),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.school),
@@ -307,9 +312,9 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   void _showCredentialsDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => const CredentialsDialog(),
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CredentialsScreen()),
     );
   }
 

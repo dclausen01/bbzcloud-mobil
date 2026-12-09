@@ -13,7 +13,7 @@ import 'package:bbzcloud_mobil/core/utils/platform_utils.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/current_webview_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
-import 'package:bbzcloud_mobil/presentation/screens/welcome_screen.dart';
+import 'package:bbzcloud_mobil/presentation/screens/onboarding_screen.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/app_drawer.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/chat_webview.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/embedded_webview_widget.dart';
@@ -29,7 +29,7 @@ class ChatHomeScreen extends ConsumerWidget {
 
     return userState.when(
       data: (user) {
-        if (user == null) return const WelcomeScreen();
+        if (user == null) return const OnboardingScreen();
         return isTablet ? _buildTablet(context, ref) : _buildPhone(context);
       },
       loading: () => const Scaffold(

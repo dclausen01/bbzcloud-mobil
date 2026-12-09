@@ -11,10 +11,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bbzcloud_mobil/core/constants/app_strings.dart';
 import 'package:bbzcloud_mobil/core/theme/app_theme.dart';
 import 'package:bbzcloud_mobil/core/utils/global_keys.dart';
+import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/data/services/database_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/chat_home_screen.dart';
-import 'package:bbzcloud_mobil/presentation/screens/welcome_screen.dart';
+import 'package:bbzcloud_mobil/presentation/screens/onboarding_screen.dart';
 import 'package:bbzcloud_mobil/services/push_service.dart';
 
 void main() async {
@@ -43,6 +44,9 @@ void main() async {
   } catch (e) {
     debugPrint('❌ Database initialization error: $e');
   }
+
+  // Zugangsdaten aus 1.x auf das neue Format umstellen (einmalig).
+  await CredentialService.instance.migrate();
 
   // Firebase – swallows initialization errors so the app still boots
   // when google-services.json is missing (e.g. on web/desktop dev).
@@ -105,7 +109,7 @@ class BBZCloudApp extends ConsumerWidget {
       // Home - Show loading, welcome or home screen
       home: settingsAsync.when(
         data: (settings) => settings.isFirstLaunch
-            ? const WelcomeScreen()
+            ? const OnboardingScreen()
             : const ChatHomeScreen(),
         loading: () => const Scaffold(
           body: Center(

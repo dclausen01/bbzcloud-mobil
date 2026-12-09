@@ -12,8 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bbzcloud_mobil/core/constants/app_strings.dart';
 import 'package:bbzcloud_mobil/core/theme/app_theme.dart';
 import 'package:bbzcloud_mobil/core/utils/platform_utils.dart';
-import 'package:bbzcloud_mobil/core/constants/navigation_apps.dart';
-import 'package:bbzcloud_mobil/data/models/custom_app.dart';
+import 'package:bbzcloud_mobil/data/models/launcher_app.dart';
 import 'package:bbzcloud_mobil/presentation/providers/apps_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/current_webview_provider.dart';
@@ -90,7 +89,7 @@ class AppDrawer extends ConsumerWidget {
                   app: app,
                   isTablet: isTablet,
                   active: isTablet &&
-                      activeTablet.appId == _appIdOf(app),
+                      activeTablet.appId == app.id,
                 ),
               ),
               _NavTile(
@@ -160,11 +159,6 @@ class AppDrawer extends ConsumerWidget {
     );
   }
 
-  static String _appIdOf(dynamic app) {
-    if (app is AppItem) return app.id;
-    if (app is CustomApp) return app.id;
-    return '';
-  }
 }
 
 // -- Header -------------------------------------------------------------------
@@ -364,38 +358,18 @@ class _AppTile extends ConsumerWidget {
     required this.active,
   });
 
-  final dynamic app;
+  final LauncherApp app;
   final bool isTablet;
   final bool active;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final String title;
-    final String url;
-    final Color color;
-    final IconData icon;
-    final bool requiresAuth;
-    final String appId;
-
-    if (app is AppItem) {
-      final a = app as AppItem;
-      title = a.title;
-      url = a.url;
-      color = a.color;
-      icon = a.icon;
-      requiresAuth = a.requiresAuth;
-      appId = a.id;
-    } else if (app is CustomApp) {
-      final a = app as CustomApp;
-      title = a.title;
-      url = a.url;
-      color = a.color;
-      icon = a.icon;
-      requiresAuth = false;
-      appId = a.id;
-    } else {
-      return const SizedBox.shrink();
-    }
+    final title = app.title;
+    final url = app.url;
+    final color = app.color;
+    final icon = app.icon;
+    final requiresAuth = app.hasAutoLogin;
+    final appId = app.id;
 
     return _NavTile(
       leading: _IconBadge(icon: icon, color: color),

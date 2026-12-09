@@ -487,9 +487,9 @@ class _WebViewScreenState extends ConsumerState<WebViewScreen> {
         widget.appId ?? '',
         credentials.email!,
         credentials.password ?? '',
-        bbbPassword: credentials.bbbPassword,
-        webuntisEmail: credentials.webuntisEmail,
-        webuntisPassword: credentials.webuntisPassword,
+        bbbPassword: credentials.effectiveBbbPassword,
+        webuntisEmail: credentials.webuntisUsername,
+        webuntisPassword: credentials.effectiveWebuntisPassword,
       );
 
       if (injectionScript != null) {
