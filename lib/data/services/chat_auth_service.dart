@@ -9,6 +9,7 @@
 ///   3. Beim WebView-Boot ruft Flutter `window.bbzChat.setToken(token)`;
 ///      der Chat selbst fragt dann `/api/auth/mobile-session` ab und
 ///      bekommt einen frischen Session-Cookie.
+library;
 
 import 'dart:convert';
 
@@ -64,7 +65,9 @@ class ChatAuthService {
         .timeout(_timeout);
 
     if (res.statusCode != 200) {
-      logger.warning('mobile-login HTTP ${res.statusCode}: ${res.body}');
+      logger.warning(
+        'mobile-login HTTP ${res.statusCode}: ${_short(res.body)}',
+      );
       throw ChatAuthException(
         'Mobile-Login fehlgeschlagen',
         statusCode: res.statusCode,
@@ -106,28 +109,21 @@ class ChatAuthService {
   // -- Push tokens ---------------------------------------------------------
 
   /// Registers (or refreshes) an FCM/APNs token for this account. The
-  /// server stores it together with the user id, platform and
-  /// app version so the push dispatcher can target the right devices.
-  /// Registers (or refreshes) an FCM/APNs token for this account.
-  /// Returns true if the server accepted the token, false otherwise.
-  Future<bool> registerPushToken({
+  /// server stores it together with the user id, platform and app version
+  /// so the push dispatcher can target the right devices.
+  ///
+  /// Gibt den HTTP-Status zurück, `null` bei Netzwerkfehlern.
+  Future<int?> registerPushToken({
     required String mobileToken,
     required String pushToken,
     required String platform,
     String? appVersion,
     String? locale,
   }) async {
-    final endpoint = _u('/api/push-tokens');
-    // Damit man im Log direkt sieht, welche Form das Bearer-Token hat
-    // (mobileToken-Hex vs. Stashcat-Session-Token mit ":"-Trennzeichen):
-    final preview = mobileToken.length > 20
-        ? '${mobileToken.substring(0, 12)}…${mobileToken.substring(mobileToken.length - 4)} (len=${mobileToken.length}, hasColon=${mobileToken.contains(':')})'
-        : '$mobileToken (len=${mobileToken.length})';
-    logger.info('push-token register Bearer: $preview');
     try {
       final res = await _client
           .post(
-            endpoint,
+            _u('/api/push-tokens'),
             headers: {
               'Authorization': 'Bearer $mobileToken',
               'Content-Type': 'application/json',
@@ -142,17 +138,16 @@ class ChatAuthService {
           )
           .timeout(_timeout);
       if (res.statusCode == 200 || res.statusCode == 201) {
-        logger.info(
-            'push-token register OK (HTTP ${res.statusCode}) → $endpoint');
-        return true;
+        logger.info('push-token register OK (HTTP ${res.statusCode})');
       } else {
         logger.warning(
-            'push-token register HTTP ${res.statusCode}: ${res.body}');
-        return false;
+          'push-token register HTTP ${res.statusCode}: ${_short(res.body)}',
+        );
       }
+      return res.statusCode;
     } catch (e) {
-      logger.warning('push-token register error ($endpoint): $e');
-      return false;
+      logger.warning('push-token register error: $e');
+      return null;
     }
   }
 
@@ -175,4 +170,8 @@ class ChatAuthService {
       logger.warning('push-token unregister swallowed error: $e');
     }
   }
+
+  /// Kürzt Server-Antworten für das Protokoll.
+  static String _short(String body) =>
+      body.length <= 200 ? body : '${body.substring(0, 200)}…';
 }

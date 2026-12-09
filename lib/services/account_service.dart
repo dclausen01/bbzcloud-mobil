@@ -22,6 +22,11 @@ import 'package:bbzcloud_mobil/services/push_service.dart';
 /// daraufhin ihre Anmeldesperre zurück und versuchen es erneut.
 final credentialsRevisionProvider = StateProvider<int>((ref) => 0);
 
+/// Wird hochgezählt, wenn sich das Chat-Konto geändert hat (neue
+/// Anmeldung nach geänderten Zugangsdaten). Der Chat verwirft daraufhin
+/// seine alte Sitzung und meldet sich neu an.
+final chatSessionRevisionProvider = StateProvider<int>((ref) => 0);
+
 enum ChatSignInResult {
   ok,
 
@@ -96,14 +101,20 @@ class AccountService {
     WidgetRef ref,
     Credentials next,
   ) async {
+    // Vor dem ersten await holen: Die aufrufende Seite kann sich
+    // schließen, solange gespeichert und angemeldet wird.
+    final credentialsRevision = ref.read(credentialsRevisionProvider.notifier);
+    final chatRevision = ref.read(chatSessionRevisionProvider.notifier);
+    final users = ref.read(userProvider.notifier);
+    final current = ref.read(userProvider).valueOrNull;
+
     final store = CredentialService.instance;
     final previous = await store.loadCredentials();
     await store.saveCredentials(next);
-    ref.read(credentialsRevisionProvider.notifier).state++;
+    credentialsRevision.state++;
 
     final email = next.email?.trim();
     if (email != null && email.isNotEmpty) {
-      final current = ref.read(userProvider).valueOrNull;
       final now = DateTime.now();
       final User user = current == null
           ? User(
@@ -120,7 +131,7 @@ class AccountService {
       if (current == null ||
           current.email != user.email ||
           current.role != user.role) {
-        await ref.read(userProvider.notifier).saveUser(user);
+        await users.saveUser(user);
       }
     }
 
@@ -136,7 +147,11 @@ class AccountService {
       // keine Benachrichtigungen des alten Kontos mehr ankommen.
       await signOutOfChat();
     }
-    return signInToChat(next);
+    final result = await signInToChat(next);
+    if (chatRelevantChange) {
+      chatRevision.state++;
+    }
+    return result;
   }
 
   /// Meldet das Gerät beim Chat ab: Push-Token zuerst (dafür braucht der

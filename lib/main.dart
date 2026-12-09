@@ -88,6 +88,9 @@ class BBZCloudApp extends ConsumerWidget {
       // (z.B. ChatBridge.openExternal fuer OnlyOffice-URLs) eine
       // Route pushen koennen.
       navigatorKey: rootNavigatorKey,
+      // Für Meldungen, die eine Seite überleben (z. B. ein Download, der
+      // fertig wird, nachdem die App-Seite geschlossen wurde).
+      scaffoldMessengerKey: rootScaffoldMessengerKey,
 
       // Localization
       locale: const Locale('de', 'DE'),

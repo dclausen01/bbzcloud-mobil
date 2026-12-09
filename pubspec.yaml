@@ -54,7 +54,9 @@ dependencies:
   flutter_local_notifications: ^17.2.3
 
   # Badge am App-Symbol
-  app_badge_plus: ^1.1.6
+  # 1.4.0 braucht AGP 9 (kotlin{}-Block ohne kotlin-android). Erst mit
+  # dem AGP-Update auf 9 anheben.
+  app_badge_plus: ">=1.3.3 <1.4.0"
 
   # App-Version, Geräteinfos (Android-Version für Downloads)
   package_info_plus: ^9.0.1
@@ -62,7 +64,8 @@ dependencies:
 
   # Design: SVG-App-Symbole, Material You (Systemfarben)
   flutter_svg: ^2.3.0
-  dynamic_color: ^1.9.0
+  # 1.9+ braucht AGP 9, siehe app_badge_plus.
+  dynamic_color: ">=1.8.1 <1.9.0"
 
   # Erinnerungen für Aufgaben (lokale Benachrichtigungen mit Zeitzone)
   timezone: ^0.9.4

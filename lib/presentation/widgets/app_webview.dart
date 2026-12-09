@@ -497,48 +497,17 @@ class _AppWebViewState extends ConsumerState<AppWebView>
   Future<void> _onDownload(DownloadStartRequest request) async {
     final web = c._web;
     if (web == null || c.downloadProgress != null) return;
-    final url = request.url.toString();
-    if (!url.startsWith('https://') && !url.startsWith('http://')) {
-      _snack('Dieser Download wird noch nicht unterstützt.');
-      return;
-    }
 
     c._update(() => c._downloadProgress = 0);
     try {
-      final headers = <String, String>{'Referer': c.url};
-      try {
-        final ua = await web.evaluateJavascript(source: 'navigator.userAgent');
-        if (ua is String && ua.isNotEmpty) headers['User-Agent'] = ua;
-      } catch (_) {}
-      final cookies = await CookieManager.instance().getCookies(
-        url: request.url,
-      );
-      if (cookies.isNotEmpty) {
-        headers['Cookie'] = cookies
-            .map((k) => '${k.name}=${k.value}')
-            .join('; ');
-      }
-
-      final suggested = request.suggestedFilename;
-      final filename =
-          (suggested != null &&
-              suggested.isNotEmpty &&
-              suggested != 'null' &&
-              !suggested.endsWith('.bin'))
-          ? suggested
-          : null;
-
-      if (!mounted) return;
-      await DownloadService().downloadFile(
-        context: context,
-        request: DownloadRequest(
-          url: url,
-          filename: filename,
-          headers: headers,
-        ),
+      await DownloadService.instance.downloadFromWebView(
+        web: web,
+        request: request,
+        referer: c.url,
         onProgress: (received, total) {
-          if (total > 0)
+          if (total > 0) {
             c._update(() => c._downloadProgress = received / total);
+          }
         },
       );
     } catch (e, st) {

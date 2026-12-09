@@ -14,6 +14,7 @@
 /// (returns gracefully). Background-message handling lives in the
 /// top-level `_firebaseMessagingBackgroundHandler` because FCM spawns an
 /// isolated Dart isolate for background pushes.
+library;
 
 import 'dart:async';
 import 'dart:convert';
@@ -24,6 +25,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
 import 'package:bbzcloud_mobil/data/services/chat_auth_service.dart';
@@ -142,6 +144,12 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   }
 }
 
+/// Kürzt ein Token fürs Protokoll: Anfang, Länge, nichts Verwertbares.
+String redactToken(String token) {
+  if (token.length <= 8) return '(len=${token.length})';
+  return '${token.substring(0, 4)}… (len=${token.length})';
+}
+
 class PushService {
   PushService._();
 
@@ -256,10 +264,8 @@ class PushService {
       if (_currentToken == null) {
         logger.warning('FCM getToken() returned null');
       } else {
-        // Vollständiger Token in den App-internen Log-Buffer – im
-        // Logcat sind die Strings sowieso schon zu lang. Über
-        // Einstellungen → Logs lässt er sich kopieren.
-        logger.info('FCM token (len=${_currentToken!.length}): $_currentToken');
+        // Nur gekürzt protokollieren: Das Protokoll lässt sich teilen.
+        logger.info('FCM token ${redactToken(_currentToken!)}');
         await _registerCurrentToken();
       }
     } catch (e, st) {
@@ -267,7 +273,7 @@ class PushService {
     }
   }
 
-  /// Sends DELETE /api/push-tokens/<token>, then forgets the token
+  /// Sends `DELETE /api/push-tokens/<token>`, then forgets the token
   /// locally. Called from performChatLogout.
   Future<void> unregister() async {
     final token = _currentToken;
@@ -301,23 +307,74 @@ class PushService {
       return;
     }
     logger.info('Registering push token with chat server…');
-    final ok = await ChatAuthService.instance.registerPushToken(
+    final status = await ChatAuthService.instance.registerPushToken(
       mobileToken: mobileToken,
       pushToken: pushToken,
       platform: Platform.isIOS ? 'ios' : 'android',
+      appVersion: await _appVersion(),
+      locale: 'de',
     );
-    if (ok) {
+    if (status == 200 || status == 201) {
       logger.info('Push token registered with chat server.');
       return;
     }
-
-    // 401 → Token ungueltig oder abgelaufen. Cache leeren, damit der
-    // naechste Chat-Boot eine frische mobile-login-Runde ausloest.
-    logger.warning(
-        'Push token NOT registered – server rejected. '
-        'Invalidating cached mobile token.');
-    await CredentialService.instance.deleteChatMobileToken();
+    if (status == 401 || status == 403) {
+      // Chat-Token ungültig oder abgelaufen: verwerfen, damit der nächste
+      // Chat-Start eine frische Anmeldung auslöst.
+      logger.warning('Push-Registrierung abgelehnt – Chat-Token verworfen.');
+      await CredentialService.instance.deleteChatMobileToken();
+      return;
+    }
+    // Netzwerk- oder Serverfehler: Token behalten, beim nächsten Start
+    // erneut versuchen.
+    logger.warning('Push-Registrierung fehlgeschlagen (Status $status).');
   }
+
+  String? _version;
+
+  Future<String?> _appVersion() async {
+    if (_version != null) return _version;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return _version = '${info.version}+${info.buildNumber}';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Zeigt eine Chat-Benachrichtigung an, z. B. wenn der Chat geöffnet,
+  /// aber gerade verdeckt ist (dann schickt der Server keinen Push).
+  Future<void> showChatNotification({
+    required String title,
+    required String body,
+    String? deeplink,
+  }) async {
+    if (!_initialised) return;
+    try {
+      await _local.show(
+        Object.hash(title, body, DateTime.now().millisecondsSinceEpoch) &
+            0x7fffffff,
+        title,
+        body,
+        _details,
+        payload: deeplink == null ? null : jsonEncode({'deeplink': deeplink}),
+      );
+    } catch (e) {
+      logger.warning('Lokale Benachrichtigung fehlgeschlagen: $e');
+    }
+  }
+
+  static const NotificationDetails _details = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _androidChannelId,
+      _androidChannelName,
+      channelDescription: _androidChannelDescription,
+      icon: 'ic_stat_notify',
+      importance: Importance.high,
+      priority: Priority.high,
+    ),
+    iOS: DarwinNotificationDetails(),
+  );
 
   void _handleForegroundMessage(RemoteMessage message) {
     final data = message.data;
@@ -346,17 +403,7 @@ class PushService {
       message.hashCode,
       title,
       body,
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          _androidChannelId,
-          _androidChannelName,
-          channelDescription: _androidChannelDescription,
-          icon: 'ic_stat_notify',
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
-        iOS: DarwinNotificationDetails(),
-      ),
+      _details,
       payload: deeplink == null ? null : jsonEncode({'deeplink': deeplink}),
     );
   }
