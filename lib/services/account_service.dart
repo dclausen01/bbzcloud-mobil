@@ -16,7 +16,6 @@ import 'package:bbzcloud_mobil/data/models/user.dart';
 import 'package:bbzcloud_mobil/data/services/chat_auth_service.dart';
 import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
-import 'package:bbzcloud_mobil/services/push_service.dart';
 
 /// Wird bei jeder Änderung der Zugangsdaten hochgezählt. Offene Apps setzen
 /// daraufhin ihre Anmeldesperre zurück und versuchen es erneut.
@@ -60,7 +59,7 @@ enum ChatSignInResult {
 class AccountService {
   AccountService._();
 
-  /// Holt ein neues Chat-Token und registriert Push-Benachrichtigungen.
+  /// Holt ein neues Chat-Token.
   static Future<ChatSignInResult> signInToChat(Credentials c) async {
     if (!c.hasAllCredentials) return ChatSignInResult.skipped;
     try {
@@ -70,11 +69,6 @@ class AccountService {
         securityPassword: c.effectiveSecurityPassword,
       );
       await CredentialService.instance.saveChatMobileToken(token);
-      unawaited(
-        PushService.instance.requestPermissionAndRegister().catchError(
-          (Object e) => logger.warning('Push-Registrierung: $e'),
-        ),
-      );
       return ChatSignInResult.ok;
     } on ChatAuthException catch (e) {
       final code = e.statusCode;
@@ -143,8 +137,7 @@ class AccountService {
     if (!chatRelevantChange && hasToken) return null;
 
     if (chatRelevantChange && hasToken) {
-      // Das alte Token gehört evtl. zu einem anderen Konto: abmelden, damit
-      // keine Benachrichtigungen des alten Kontos mehr ankommen.
+      // Das alte Token gehört evtl. zu einem anderen Konto: erst abmelden.
       await signOutOfChat();
     }
     final result = await signInToChat(next);
@@ -154,14 +147,8 @@ class AccountService {
     return result;
   }
 
-  /// Meldet das Gerät beim Chat ab: Push-Token zuerst (dafür braucht der
-  /// Server noch das Chat-Token), dann das Chat-Token selbst.
+  /// Meldet das Gerät beim Chat ab und verwirft das Chat-Token.
   static Future<void> signOutOfChat() async {
-    try {
-      await PushService.instance.unregister();
-    } catch (e) {
-      logger.warning('Push-Abmeldung fehlgeschlagen: $e');
-    }
     final store = CredentialService.instance;
     final token = await store.loadChatMobileToken();
     if (token != null && token.isNotEmpty) {

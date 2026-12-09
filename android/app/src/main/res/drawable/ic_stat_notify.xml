@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Notification status-bar icon for FCM pushes.
+    Notification status-bar icon for task reminders.
     MUST be monochrome white on transparent background – Android tints it
     automatically using @color/notification_color (or the system accent).
     Replace with a BBZ-branded icon later if desired (Android Asset Studio).

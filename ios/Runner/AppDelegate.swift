@@ -8,9 +8,8 @@ import UserNotifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    // Lokale Benachrichtigungen (Aufgaben-Erinnerungen, Chat im
-    // Vordergrund) auch bei geöffneter App zeigen und Tipps an Flutter
-    // weiterreichen.
+    // Erinnerungen für Aufgaben auch bei geöffneter App zeigen und Tipps
+    // an Flutter weiterreichen.
     UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     GeneratedPluginRegistrant.register(with: self)
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)

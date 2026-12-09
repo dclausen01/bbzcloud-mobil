@@ -18,7 +18,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
 import 'package:bbzcloud_mobil/data/models/todo.dart';
-import 'package:bbzcloud_mobil/services/push_service.dart';
+import 'package:bbzcloud_mobil/services/notification_service.dart';
 
 /// Schnittstelle, damit Tests ohne Plugin auskommen.
 abstract class TodoReminderScheduler {
@@ -67,9 +67,9 @@ class ReminderService implements TodoReminderScheduler {
   );
 
   FlutterLocalNotificationsPlugin get _plugin =>
-      PushService.instance.localNotifications;
+      NotificationService.instance.plugin;
 
-  bool get _ready => PushService.instance.localNotificationsReady;
+  bool get _ready => NotificationService.instance.ready;
 
   /// Ob Erinnerungen auf diesem Gerät eingerichtet sind.
   bool get available => _ready;

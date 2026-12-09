@@ -23,8 +23,7 @@ eine neue, einfachere Bedienung.
   und Löschen (mit „Rückgängig“)
 - Seite „Mehr“ mit Design (hell, dunkel, System), Systemfarben ab
   Android 12, Zoom für Chat und Apps, „Chat neu anmelden“
-- Ungelesen-Zähler am App-Symbol, Benachrichtigungen führen direkt in
-  die Unterhaltung
+- Ungelesen-Zähler am Chat-Bereich und am App-Symbol
 
 ### Verbessert
 - Automatische Anmeldung in den Apps zuverlässiger und abgesichert:
@@ -39,13 +38,19 @@ eine neue, einfachere Bedienung.
 - Aufgaben gingen beim Umsortieren mit aktivem Filter verloren
 - Heute fällige Aufgaben wurden als überfällig angezeigt
 - „Alle Daten löschen“ blieb am Ladekreis hängen
-- Chat-Token und Push-Token erscheinen nicht mehr im Protokoll
+- Das Chat-Token erscheint nicht mehr im Protokoll
 
 ### Technisch
 - Nur noch verschlüsselte Verbindungen (HTTPS); eigene Apps mit http://
   werden auf https:// umgestellt
-- iOS: Push-Berechtigung (Entitlements), App-Name „BBZ Cloud“, keine
-  Ausnahme mehr für unverschlüsselte Verbindungen
+- iOS: App-Name „BBZ Cloud“, keine Ausnahme mehr für unverschlüsselte
+  Verbindungen
+- iOS-Build in GitHub Actions, Upload zu TestFlight
+- Firebase entfernt; die App braucht keine Google-Dienste mehr
+
+### Entfernt
+- Benachrichtigungen zu Chat-Nachrichten. Dafür gibt es die
+  schul.cloud-App; „Mehr → Benachrichtigungen“ führt in den Store
 
 ## [1.3.1] - 2026-07-05
 

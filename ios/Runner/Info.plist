@@ -22,6 +22,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
@@ -55,10 +57,6 @@
 	<string>Das Mikrofon wird für Sprachnachrichten im Chat und für Videokonferenzen gebraucht.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Für BBZ-Dienste im Schulnetz wird Zugriff auf das lokale Netzwerk gebraucht.</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-	</array>
 	<key>FLTEnableImpeller</key>
 	<false/>
 </dict>

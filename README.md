@@ -6,9 +6,9 @@ Anmeldung. Gegenstück zur Desktop-App BBZ Cloud (Stand 2.6.2).
 
 ## 📱 Funktionen (2.0)
 
-- **Chat als Startseite** – der BBZ-Chat (schul.cloud) mit Push-
-  Benachrichtigungen, Ungelesen-Zähler am App-Symbol und Sprung in die
-  richtige Unterhaltung beim Tipp auf eine Benachrichtigung.
+- **Chat als Startseite** – der BBZ-Chat (schul.cloud) mit Ungelesen-
+  Zähler. Benachrichtigungen zu neuen Nachrichten kommen über die
+  schul.cloud-App; die Seite „Mehr“ verlinkt sie im passenden Store.
 - **Vier Bereiche** – Chat, Apps, Aufgaben, Mehr. Auf Telefonen als Leiste
   unten, auf Tablets als Leiste links.
 - **Apps bleiben offen** – bis zu vier Apps laufen im Hintergrund weiter
@@ -49,14 +49,14 @@ lib/
 │   ├── providers/   # Riverpod-Zustand (Startseite, Apps, Aufgaben, …)
 │   ├── screens/     # HomeShell, Apps, Aufgaben, Mehr, Einrichtung, …
 │   └── widgets/     # Chat- und App-WebView, Editor, Banner, …
-├── services/        # Chat-Brücke, Push, Downloads, Erinnerungen, Anmeldung
+├── services/        # Chat-Brücke, Downloads, Erinnerungen, Anmeldung
 └── main.dart
 ```
 
 - **Framework**: Flutter 3.35.6 / Dart 3.9
 - **Zustand**: Riverpod 2
 - **WebView**: flutter_inappwebview 6
-- **Push**: Firebase Cloud Messaging, lokale Benachrichtigungen
+- **Benachrichtigungen**: nur lokal (Erinnerungen), kein Firebase
 - **Speicher**: sqflite, flutter_secure_storage, shared_preferences
 
 ## 🚀 Entwicklung
@@ -69,10 +69,7 @@ flutter test
 flutter run
 ```
 
-Für Android-Builds wird `android/app/google-services.json` gebraucht (in
-der CI aus einem Secret erzeugt), für Push unter iOS zusätzlich
-`ios/Runner/GoogleService-Info.plist` – siehe
-[docs/FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md).
+Die App braucht kein Firebase und keine zusätzlichen Konfigurationsdateien.
 
 ### Builds
 
@@ -89,7 +86,10 @@ flutter build ipa --release        # nur macOS mit Xcode
   Update über den Play Store, bei eingeschalteter automatischer
   Aktualisierung von selbst. Siehe
   [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
-- **iOS**: siehe [docs/IOS_SETUP.md](docs/IOS_SETUP.md).
+- **iOS**: Push auf `main` baut die App auf einem macOS-Runner, signiert sie
+  und lädt sie zu TestFlight hoch, sobald die Secrets eingetragen sind.
+  Pull Requests prüfen nur, dass iOS baut. Siehe
+  [docs/IOS_SETUP.md](docs/IOS_SETUP.md).
 
 Ablauf für ein Update: Version in `pubspec.yaml` erhöhen (die Build-Nummer
 hinter dem `+` muss steigen), `CHANGELOG.md` ergänzen, nach `main`

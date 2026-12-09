@@ -128,9 +128,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _reconnectChat() async {
     final ok = await _confirm(
       title: 'Chat neu anmelden?',
-      body: 'Das Gerät wird beim Chat ab- und wieder angemeldet, auch für '
-          'Benachrichtigungen. Das hilft, wenn Nachrichten oder '
-          'Benachrichtigungen nicht ankommen.',
+      body: 'Das Gerät wird beim Chat ab- und wieder angemeldet. Das hilft, '
+          'wenn der Chat nicht lädt oder dich nicht anmeldet.',
       action: 'Neu anmelden',
     );
     if (!ok || !mounted) return;
@@ -163,6 +162,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'App wird zurückgesetzt …',
       () => ResetService.resetApp(ref),
     );
+  }
+
+  /// Benachrichtigungen zu neuen Nachrichten kommen über die schul.cloud-App.
+  Future<void> _openSchulCloudApp() async {
+    final url = Theme.of(context).platform == TargetPlatform.iOS
+        ? AppConfig.schulCloudAppStoreUrl
+        : AppConfig.schulCloudPlayStoreUrl;
+    final ok = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!ok && mounted) _snack(AppStrings.browserOpenFailed);
   }
 
   Future<void> _openWebsite() async {
@@ -298,19 +309,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 const Icon(Icons.notifications_outlined),
                             title: const Text('Benachrichtigungen'),
                             subtitle: const Text(
-                              'In den Systemeinstellungen ändern',
+                              'Für neue Nachrichten die schul.cloud-App '
+                              'installieren',
                             ),
                             trailing: const Icon(Icons.open_in_new, size: 20),
-                            onTap: openAppSettings,
+                            onTap: _openSchulCloudApp,
                           ),
                           ListTile(
                             leading: const Icon(Icons.sync_lock_outlined),
                             title: const Text('Chat neu anmelden'),
                             subtitle: const Text(
-                              'Wenn Nachrichten oder Benachrichtigungen '
-                              'nicht ankommen',
+                              'Wenn der Chat nicht lädt oder dich nicht '
+                              'anmeldet',
                             ),
                             onTap: _reconnectChat,
+                          ),
+                        ],
+                      ),
+                      _Group(
+                        title: 'Aufgaben',
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.alarm_outlined),
+                            title: const Text('Erinnerungen'),
+                            subtitle: const Text(
+                              'Benachrichtigungen in den Systemeinstellungen '
+                              'erlauben',
+                            ),
+                            trailing: const Icon(Icons.open_in_new, size: 20),
+                            onTap: openAppSettings,
                           ),
                         ],
                       ),

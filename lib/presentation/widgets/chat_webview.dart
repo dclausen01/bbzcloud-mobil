@@ -23,18 +23,12 @@ import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
 import 'package:bbzcloud_mobil/data/services/chat_auth_service.dart';
 import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
-import 'package:bbzcloud_mobil/presentation/providers/home_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
 import 'package:bbzcloud_mobil/services/account_service.dart';
 import 'package:bbzcloud_mobil/services/app_icon_badge.dart';
 import 'package:bbzcloud_mobil/services/chat_bridge.dart';
 import 'package:bbzcloud_mobil/services/download_service.dart';
-import 'package:bbzcloud_mobil/services/push_service.dart';
-
-/// `true` für Pfade, die der Chat-Router anzeigen darf ("/channel/1").
-bool isSafeChatPath(String path) =>
-    path.startsWith('/') && !path.startsWith('//') && !path.contains('\\');
 
 class ChatWebView extends ConsumerStatefulWidget {
   const ChatWebView({super.key});
@@ -89,17 +83,6 @@ class ChatWebViewState extends ConsumerState<ChatWebView> {
     });
   }
 
-  /// Ob der Chat gerade zu sehen ist (App im Vordergrund, keine andere
-  /// Seite darüber).
-  bool _isVisible() {
-    if (!mounted) return false;
-    final resumed =
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    return resumed &&
-        ref.read(homeControllerProvider).chatVisible &&
-        (ModalRoute.of(context)?.isCurrent ?? true);
-  }
-
   /// Zur Übersicht des Chats (Tipp auf den schon gewählten Chat-Bereich).
   Future<void> goToChatHome() async {
     await _bridge?.navigate('/');
@@ -133,18 +116,6 @@ class ChatWebViewState extends ConsumerState<ChatWebView> {
     // entire WebView.
     ref.listen<ThemeMode>(themeModeProvider, (prev, next) {
       _pushTheme(next);
-    });
-
-    // Deeplink (Tipp auf eine Benachrichtigung): Chat nach vorne holen und
-    // hinnavigieren. Kann der Chat noch nicht, bleibt der Deeplink stehen
-    // und wird nach der Initialisierung zugestellt.
-    ref.listen(chatStateProvider.select((s) => s.pendingDeeplink), (
-      prev,
-      next,
-    ) {
-      if (next == null || next.isEmpty) return;
-      _bringChatToFront();
-      _deliverPendingDeeplink();
     });
 
     ref.listen<int>(webviewZoomProvider, (prev, next) {
@@ -209,7 +180,6 @@ class ChatWebViewState extends ConsumerState<ChatWebView> {
               controller: controller,
               ref: ref,
               onLogout: performChatLogout,
-              isChatVisible: _isVisible,
             )..attachHandlers();
           },
           onLoadStart: (_, __) {
@@ -354,9 +324,6 @@ class ChatWebViewState extends ConsumerState<ChatWebView> {
         // mobileToken selbst schreiben wir bewusst nicht dorthin.
         if (await b.setToken(token)) {
           _tokenPushed = true;
-          // Für wiederkehrende Nutzer der einzige Anlass, die Push-
-          // Registrierung aufzufrischen.
-          unawaited(PushService.instance.requestPermissionAndRegister());
         }
       } else if (!_directLoginTried) {
         _directLoginTried = true;
@@ -367,38 +334,10 @@ class ChatWebViewState extends ConsumerState<ChatWebView> {
 
     await _pushTheme(ref.read(themeModeProvider), force: true);
     _initializedPage = page;
-    await _deliverPendingDeeplink();
   }
 
   /// Holt den Chat nach vorne: Bereich Chat, keine App davor, keine Seite
   /// darüber.
-  void _bringChatToFront() {
-    if (!mounted) return;
-    ref.read(homeControllerProvider).showChat();
-    final route = ModalRoute.of(context);
-    if (route != null && !route.isCurrent) {
-      Navigator.of(context).popUntil((r) => r == route);
-    }
-  }
-
-  Future<void> _deliverPendingDeeplink() async {
-    final notifier = ref.read(chatStateProvider.notifier);
-    final path = ref.read(chatStateProvider).pendingDeeplink;
-    if (path == null || path.isEmpty) return;
-    if (!isSafeChatPath(path)) {
-      logger.warning('Deeplink verworfen (kein Chat-Pfad)');
-      notifier.consumeDeeplink();
-      return;
-    }
-    final b = _bridge;
-    // Noch nicht initialisiert: _doInitBridge stellt ihn danach zu.
-    if (b == null || _initializedPage != _page) return;
-    if (await b.navigate(path)) {
-      logger.info('Deeplink zugestellt');
-      notifier.consumeDeeplink();
-    }
-  }
-
   /// Verwirft die Chat-Sitzung im WebView (Token und Cookies) und lädt
   /// neu. Danach meldet sich der Chat mit den neuen Zugangsdaten an.
   Future<void> _resetChatSession() async {
@@ -612,7 +551,7 @@ class ChatWebViewState extends ConsumerState<ChatWebView> {
 
       if (outcome == 'OK' || outcome == 'ALREADY') {
         _tokenPushed = true;
-        // Für Push braucht es zusätzlich den mobileToken; schlägt das
+        // Den mobileToken für die nächsten Starts holen; schlägt das
         // fehl, funktioniert der Chat trotzdem.
         unawaited(AccountService.signInToChat(creds));
         if (outcome == 'OK') await c.reload();

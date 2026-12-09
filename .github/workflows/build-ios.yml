@@ -1,0 +1,104 @@
+name: Build iOS
+
+# Prüft bei jedem Pull Request, dass die App für iOS baut (ohne Signatur).
+# Bei einem Push auf main (oder von Hand gestartet) wird der Build zusätzlich
+# signiert und zu TestFlight hochgeladen – sobald die Secrets dafür
+# eingetragen sind (siehe docs/IOS_SETUP.md). Ohne Secrets bleibt es beim
+# Build-Test.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build iOS
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      HAS_SIGNING: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8_BASE64 != '' && secrets.IOS_DIST_CERT_P12_BASE64 != '' && secrets.APPLE_TEAM_ID != '' }}
+      DEPLOY: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      # Neue Uploads müssen mit dem aktuellen iOS-SDK gebaut sein.
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.6"
+          channel: "stable"
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Get version
+        id: version
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //' | tr -d '[:space:]')
+          echo "build_name=${VERSION%%+*}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${VERSION##*+}" >> "$GITHUB_OUTPUT"
+
+      - name: Build iOS (ohne Signatur)
+        run: flutter build ios --release --no-codesign
+
+      - name: Hinweis auf fehlende Secrets
+        if: env.DEPLOY == 'true' && env.HAS_SIGNING != 'true'
+        run: |
+          echo "::notice title=TestFlight übersprungen::Für den Upload fehlen Secrets (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64, IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD). Siehe docs/IOS_SETUP.md."
+
+      - name: Setup Ruby
+        if: env.DEPLOY == 'true' && env.HAS_SIGNING == 'true'
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: ios
+
+      - name: Signieren und zu TestFlight hochladen
+        if: env.DEPLOY == 'true' && env.HAS_SIGNING == 'true'
+        working-directory: ios
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_CODE_SIGN_IDENTITY: ${{ vars.IOS_CODE_SIGN_IDENTITY || 'Apple Distribution' }}
+          BUILD_NAME: ${{ steps.version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+        run: |
+          export IOS_DIST_CERT_PATH="$RUNNER_TEMP/distribution.p12"
+          echo "$IOS_DIST_CERT_P12_BASE64" | base64 --decode > "$IOS_DIST_CERT_PATH"
+          bundle exec fastlane deploy_testflight
+
+      - name: Upload IPA
+        if: env.DEPLOY == 'true' && env.HAS_SIGNING == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: app-release-ipa
+          path: build/ios/ipa/*.ipa
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Cleanup sensitive files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/distribution.p12"

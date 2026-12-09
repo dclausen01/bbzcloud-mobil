@@ -22,6 +22,21 @@ GitHub Secrets werden verwendet, um sensible Informationen wie Keystore-Passwör
 | `KEY_PASSWORD` | Passwort für den Signing-Key | Keystore-Erstellung |
 | `PLAY_STORE_CONFIG_JSON` | Service Account JSON | Google Cloud Console |
 
+Für iOS (Workflow „Build iOS“, Upload zu TestFlight) kommen diese Secrets
+dazu. Woher man sie bekommt, steht in [IOS_SETUP.md](IOS_SETUP.md):
+
+| Secret Name | Beschreibung |
+|------------|--------------|
+| `APPLE_TEAM_ID` | Team-ID des Apple-Developer-Kontos |
+| `ASC_KEY_ID` | App Store Connect API-Schlüssel: Key-ID |
+| `ASC_ISSUER_ID` | App Store Connect API-Schlüssel: Issuer-ID |
+| `ASC_KEY_P8_BASE64` | `.p8`-Datei des API-Schlüssels, base64-kodiert |
+| `IOS_DIST_CERT_P12_BASE64` | Distributionszertifikat als `.p12`, base64-kodiert |
+| `IOS_DIST_CERT_PASSWORD` | Passwort der `.p12`-Datei |
+
+Das frühere Secret `GOOGLE_SERVICES_JSON` wird seit Version 2.0.0 nicht mehr
+gebraucht (kein Firebase) und kann gelöscht werden.
+
 ## Schritt 1: Keystore zu Base64 konvertieren
 
 ### 1.1 Konvertierung durchführen

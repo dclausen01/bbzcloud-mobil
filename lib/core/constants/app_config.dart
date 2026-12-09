@@ -32,6 +32,12 @@ class AppConfig {
   static const String chatBridgeQuery = '?bridge=mobile';
   static const String chatUrl = '$chatBaseUrl/$chatBridgeQuery';
   static const String chatAppId = 'bbz_chat';
+
+  // Benachrichtigungen zu Chat-Nachrichten kommen über die schul.cloud-App.
+  static const String schulCloudPlayStoreUrl =
+      'https://play.google.com/store/apps/details?id=de.heinekingmedia.schulcloud';
+  static const String schulCloudAppStoreUrl =
+      'https://apps.apple.com/de/app/schul-cloud/id1341574697';
 }
 
 /// User Roles

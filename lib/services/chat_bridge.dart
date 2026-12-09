@@ -30,7 +30,6 @@ import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
 import 'package:bbzcloud_mobil/services/account_service.dart';
 import 'package:bbzcloud_mobil/services/app_icon_badge.dart';
-import 'package:bbzcloud_mobil/services/push_service.dart';
 
 typedef OnLogoutCallback = Future<void> Function();
 
@@ -56,16 +55,11 @@ class ChatBridge {
     required this.controller,
     required this.ref,
     this.onLogout,
-    this.isChatVisible,
   });
 
   final InAppWebViewController controller;
   final WidgetRef ref;
   final OnLogoutCallback? onLogout;
-
-  /// Ob der Chat gerade zu sehen ist. Sonst zeigt `notify` eine
-  /// Benachrichtigung an.
-  final bool Function()? isChatVisible;
 
   /// Dateien, die der Nutzer in dieser Sitzung ausgewählt oder
   /// aufgenommen hat. Nur diese darf `readFile` lesen.
@@ -117,26 +111,6 @@ class ChatBridge {
         // unterstuetzten Geraeten / Launchern angezeigt; sonst no-op.
         await AppIconBadge.set(n);
       }
-      return null;
-    });
-
-    _on('notify', (args) async {
-      // Solange der Chat verbunden ist, schickt der Server keine Pushes.
-      // Ist der Chat gerade verdeckt (eine App ist offen), zeigen wir die
-      // Meldung deshalb selbst an.
-      if (isChatVisible?.call() ?? true) return null;
-      final first = args.isNotEmpty ? args.first : null;
-      if (first is! Map) return null;
-      final title = first['title']?.toString();
-      final body = first['body']?.toString();
-      if ((title == null || title.isEmpty) && (body == null || body.isEmpty)) {
-        return null;
-      }
-      await PushService.instance.showChatNotification(
-        title: title ?? 'BBZ Chat',
-        body: body ?? '',
-        deeplink: first['deeplink']?.toString(),
-      );
       return null;
     });
 

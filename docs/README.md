@@ -97,13 +97,10 @@ Erstellung von Screenshots, Feature Graphic und Store-Texten
 Einrichtung und Veröffentlichung im Apple App Store
 
 **Inhalt:**
-- Info.plist Konfiguration (✅ bereits durchgeführt)
-- Apple Developer Account Setup
-- Code Signing & Certificates
-- App Store Connect Einrichtung
-- TestFlight Beta-Testing
-- App Store Submission
-- Fastlane für iOS (optional)
+- Was im Projekt schon eingerichtet ist
+- Secrets für den automatischen Build in GitHub Actions
+- App Store Connect, TestFlight und App-Prüfung
+- Nicht gelistete Verteilung (Installation nur per Link)
 
 **Für wen:** iOS-Entwickler / App-Publisher
 
@@ -149,15 +146,13 @@ Einrichtung und Veröffentlichung im Apple App Store
 - [ ] **Erster Release** manuell hochgeladen
 
 ### iOS (Apple App Store)
-- [x] **Info.plist**, Push-Entitlement, Background Mode, iOS 13.0 (seit 2.0.0 im Projekt)
-- [ ] **Apple Developer Account** als Organisation (D-U-N-S-Nummer, Gebührenbefreiung prüfen)
-- [ ] **App-ID** mit Push Notifications registriert
-- [ ] **GoogleService-Info.plist** und **APNs-Schlüssel** in Firebase
-- [ ] **Code Signing** in Xcode (Team wählen)
-- [ ] **App Store Connect**: App angelegt, Datenschutzangaben, Testzugang für die Prüfung
-- [ ] **Screenshots** für iPhone und iPad
+- [x] **Info.plist**, App-Name, iOS 13.0, nur https (seit 2.0.0 im Projekt)
+- [x] **iOS-Workflow** in GitHub Actions (`.github/workflows/build-ios.yml`)
+- [x] **Apple Developer Account** der Schule vorhanden
+- [ ] **App Store Connect**: App mit Bundle-ID `com.bbzcloud.bbzcloudMobil` angelegt
+- [ ] **API-Schlüssel**, **Distributionszertifikat** und **Team-ID** als GitHub-Secrets
 - [ ] **TestFlight**-Test durchgeführt
-- [ ] **App Store**: zur Prüfung eingereicht
+- [ ] **App Store**: zur Prüfung eingereicht, nicht gelistete Verteilung beantragt
 
 Siehe [iOS Setup](IOS_SETUP.md) für Details.
 

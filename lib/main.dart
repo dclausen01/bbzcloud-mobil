@@ -2,7 +2,6 @@
 library;
 
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -16,7 +15,7 @@ import 'package:bbzcloud_mobil/data/services/database_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/home_shell.dart';
 import 'package:bbzcloud_mobil/presentation/screens/onboarding_screen.dart';
-import 'package:bbzcloud_mobil/services/push_service.dart';
+import 'package:bbzcloud_mobil/services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,21 +47,13 @@ void main() async {
   // Zugangsdaten aus 1.x auf das neue Format umstellen (einmalig).
   await CredentialService.instance.migrate();
 
-  // Firebase – swallows initialization errors so the app still boots
-  // when google-services.json is missing (e.g. on web/desktop dev).
-  try {
-    await Firebase.initializeApp();
-  } catch (e) {
-    debugPrint('Firebase init failed (continuing without push): $e');
-  }
-
-  // Shared ProviderContainer so PushService can push state into the same
-  // Riverpod scope the UI watches.
+  // Gemeinsamer ProviderContainer: Ein Tipp auf eine Erinnerung wählt
+  // darüber den Bereich „Aufgaben“.
   final container = ProviderContainer();
   try {
-    await PushService.instance.init(container);
+    await NotificationService.instance.init(container);
   } catch (e) {
-    debugPrint('PushService init failed: $e');
+    debugPrint('NotificationService init failed: $e');
   }
 
   runApp(

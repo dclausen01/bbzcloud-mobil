@@ -62,6 +62,11 @@ void main() {
     expect(find.text('Zugangsdaten'), findsOneWidget);
     expect(find.text('Apps verwalten'), findsOneWidget);
     expect(find.text('Systemfarben'), findsOneWidget);
+    expect(
+      find.text('Für neue Nachrichten die schul.cloud-App installieren'),
+      findsOneWidget,
+    );
+    expect(find.text('Erinnerungen'), findsOneWidget);
     expect(find.text('Version 2.0.0 (50)'), findsOneWidget);
     expect(find.text('App zurücksetzen'), findsOneWidget);
 
