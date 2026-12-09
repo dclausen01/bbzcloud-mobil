@@ -58,10 +58,14 @@ jobs:
 
       # Flutter zeigt bei Fehlern nur einen allgemeinen Hinweis; die
       # eigentlichen Xcode-Meldungen stehen im ausführlichen Protokoll.
+      # --no-tree-shake-icons wie bei Android: Symbole eigener Apps werden
+      # aus der Datenbank geladen und sind deshalb nicht konstant.
+      # Der Wert landet in Generated.xcconfig und gilt auch für den
+      # signierten Build mit fastlane.
       - name: Build iOS (ohne Signatur)
         run: |
           LOG="$RUNNER_TEMP/ios-build.log"
-          if ! flutter build ios --release --no-codesign --verbose > "$LOG" 2>&1; then
+          if ! flutter build ios --release --no-codesign --no-tree-shake-icons --verbose > "$LOG" 2>&1; then
             echo "::group::Fehlermeldungen aus Xcode"
             grep -n -E "error:|\*\* BUILD FAILED|The following build commands failed|PhaseScriptExecution|Command .* failed" "$LOG" | head -100
             echo "::endgroup::"

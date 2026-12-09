@@ -161,7 +161,7 @@ Auf einem Mac mit Xcode 26 oder neuer:
 
 ```bash
 flutter pub get
-flutter build ios --release --no-codesign   # Prüfen, dass alles baut
+flutter build ios --release --no-codesign --no-tree-shake-icons   # Prüfen, dass alles baut
 open ios/Runner.xcworkspace                 # Zum Testen auf dem eigenen Gerät
 ```
 

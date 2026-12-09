@@ -76,7 +76,7 @@ Die App braucht kein Firebase und keine zusätzlichen Konfigurationsdateien.
 ```bash
 flutter build apk --release --no-tree-shake-icons
 flutter build appbundle --release --no-tree-shake-icons
-flutter build ipa --release        # nur macOS mit Xcode
+flutter build ipa --release --no-tree-shake-icons   # nur macOS mit Xcode
 ```
 
 ## 🏪 Veröffentlichung
