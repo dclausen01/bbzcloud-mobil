@@ -2,6 +2,7 @@
 ///
 /// Reads from AppLogger.getBuffer() so Logs auch ohne USB-Kabel
 /// auf dem Telefon angeschaut, kopiert oder geteilt werden können.
+library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -76,7 +77,7 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
             onPressed: () async {
               final text = _allLogsAsText();
               await Clipboard.setData(ClipboardData(text: text));
-              if (!mounted) return;
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Logs in die Zwischenablage kopiert'),
@@ -195,7 +196,7 @@ class _LogTile extends StatelessWidget {
       case Level.debug:
         return cs.onSurfaceVariant;
       default:
-        return cs.onSurfaceVariant.withOpacity(0.7);
+        return cs.onSurfaceVariant.withValues(alpha: 0.7);
     }
   }
 
@@ -240,7 +241,7 @@ class _LogTile extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.15),
+                    color: color.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(

@@ -1,8 +1,7 @@
 /// BBZCloud Mobile - String Constants
-/// 
+///
 /// All user-facing strings and messages
-/// 
-/// @version 0.1.0
+library;
 
 class AppStrings {
   AppStrings._();
@@ -66,8 +65,8 @@ class AppStrings {
   static const account = 'Konto';
   static const about = 'Über';
   static const version = 'Version';
-  static const webviewZoom = 'Zoomstufe';
-  static const webviewZoomHint = 'Schriftgröße und Bedienelemente in allen Apps';
+  static const webviewZoom = 'Zoom in den Apps';
+  static const webviewZoomHint = 'Schrift und Bedienelemente in Chat und Apps';
 
   // Apps
   static const allApps = 'Alle Apps';
@@ -104,14 +103,21 @@ class StorageKeys {
   static const appVisibility = 'app_visibility';
   static const favoriteApps = 'favorite_apps';
   static const webviewZoom = 'webview_zoom';
+  static const useDynamicColor = 'use_dynamic_color';
 
   // Secure credentials
   static const credentialEmail = 'email';
   static const credentialPassword = 'password';
   static const credentialSecurityPassword = 'securityPassword';
   static const credentialBbbPassword = 'bbbPassword';
-  static const credentialWebuntisEmail = 'webuntisEmail';
+  static const credentialWebuntisUsername = 'webuntisUsername';
   static const credentialWebuntisPassword = 'webuntisPassword';
+  static const credentialSchulportalUsername = 'schulportalUsername';
+  static const credentialSchulportalPassword = 'schulportalPassword';
+  static const credentialsVersion = 'credentialsVersion';
+
+  /// Bis 1.3: WebUntis-Benutzername (meist fälschlich eine E-Mail).
+  static const legacyCredentialWebuntisEmail = 'webuntisEmail';
 
   // Chat (mobile bridge SSO)
   static const chatMobileToken = 'chat_mobile_token';

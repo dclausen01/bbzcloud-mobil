@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Bbzcloud Mobil</string>
+	<string>BBZ Cloud</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -22,6 +22,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
@@ -45,28 +47,16 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>schulcloud</string>
-		<string>untis</string>
-	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Die App benötigt Zugriff auf die Kamera, um Fotos für Datei-Uploads aufzunehmen.</string>
+	<string>Die Kamera wird für Fotos und Videos im Chat sowie für Videokonferenzen gebraucht.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Die App benötigt Zugriff auf Ihre Fotos, um Dateien hochzuladen.</string>
+	<string>Der Zugriff auf deine Fotos wird gebraucht, um Bilder im Chat oder in den Apps hochzuladen.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Die App benötigt Zugriff, um heruntergeladene Bilder in Ihrer Fotomediathek zu speichern.</string>
+	<string>Damit kannst du heruntergeladene Bilder in deiner Fotomediathek speichern.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Die App benötigt Zugriff auf das Mikrofon für Videokonferenzen (BigBlueButton).</string>
+	<string>Das Mikrofon wird für Sprachnachrichten im Chat und für Videokonferenzen gebraucht.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Die App benötigt Zugriff auf das lokale Netzwerk, um mit BBZ-Diensten zu kommunizieren.</string>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsArbitraryLoads</key>
-		<true/>
-	</dict>
-	<key>io.flutter.embedded_views_preview</key>
-	<true/>
+	<string>Für BBZ-Dienste im Schulnetz wird Zugriff auf das lokale Netzwerk gebraucht.</string>
 	<key>FLTEnableImpeller</key>
 	<false/>
 </dict>

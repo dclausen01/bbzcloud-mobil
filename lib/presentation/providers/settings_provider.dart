@@ -1,9 +1,7 @@
-/// BBZCloud Mobile - Settings Provider
-/// 
-/// State management for app settings
-/// 
-/// @version 0.1.0
+/// BBZ Cloud Mobile - Einstellungen (Zustand)
+library;
 
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bbzcloud_mobil/core/constants/app_config.dart';
@@ -16,21 +14,28 @@ class SettingsState {
   final bool isFirstLaunch;
   final int webviewZoom; // Prozentwert: 80..200
 
+  /// Farben aus dem Hintergrundbild (Material You, Android 12+) statt
+  /// BBZ-Blau.
+  final bool useDynamicColor;
+
   const SettingsState({
     required this.theme,
     required this.isFirstLaunch,
     required this.webviewZoom,
+    this.useDynamicColor = false,
   });
 
   SettingsState copyWith({
     AppThemeMode? theme,
     bool? isFirstLaunch,
     int? webviewZoom,
+    bool? useDynamicColor,
   }) {
     return SettingsState(
       theme: theme ?? this.theme,
       isFirstLaunch: isFirstLaunch ?? this.isFirstLaunch,
       webviewZoom: webviewZoom ?? this.webviewZoom,
+      useDynamicColor: useDynamicColor ?? this.useDynamicColor,
     );
   }
 }
@@ -48,6 +53,10 @@ class SettingsNotifier extends StateNotifier<AsyncValue<SettingsState>> {
   SettingsNotifier() : super(const AsyncValue.loading()) {
     _loadSettings();
   }
+
+  /// Mit festem Stand, ohne aus der Datenbank zu laden (Tests).
+  SettingsNotifier.withState(SettingsState settings)
+      : super(AsyncValue.data(settings));
 
   final _database = DatabaseService.instance;
 
@@ -67,6 +76,7 @@ class SettingsNotifier extends StateNotifier<AsyncValue<SettingsState>> {
         theme: AppThemeMode.fromString(themeValue),
         isFirstLaunch: isFirstLaunch,
         webviewZoom: zoom.clamp(kMinWebviewZoom, kMaxWebviewZoom),
+        useDynamicColor: settings[StorageKeys.useDynamicColor] == 'true',
       ));
     } catch (error, stackTrace) {
       // If error, provide defaults
@@ -94,6 +104,18 @@ class SettingsNotifier extends StateNotifier<AsyncValue<SettingsState>> {
       await _database.saveSetting(StorageKeys.webviewZoom, '$clamped');
       state.whenData((current) {
         state = AsyncValue.data(current.copyWith(webviewZoom: clamped));
+      });
+    } catch (error, stackTrace) {
+      state = AsyncValue.error(error, stackTrace);
+    }
+  }
+
+  /// Systemfarben ein- oder ausschalten
+  Future<void> setUseDynamicColor(bool value) async {
+    try {
+      await _database.saveSetting(StorageKeys.useDynamicColor, '$value');
+      state.whenData((current) {
+        state = AsyncValue.data(current.copyWith(useDynamicColor: value));
       });
     } catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
@@ -155,4 +177,21 @@ final isFirstLaunchProvider = Provider<bool>((ref) {
     data: (settings) => settings.isFirstLaunch,
     orElse: () => true,
   );
+});
+
+/// Ob die Systemfarben genutzt werden sollen (Einstellung).
+final useDynamicColorProvider = Provider<bool>((ref) {
+  return ref.watch(settingsProvider).maybeWhen(
+        data: (s) => s.useDynamicColor,
+        orElse: () => false,
+      );
+});
+
+/// Ob das Gerät Systemfarben liefert (Android 12+).
+final dynamicColorSupportedProvider = FutureProvider<bool>((ref) async {
+  try {
+    return await DynamicColorPlugin.getCorePalette() != null;
+  } catch (_) {
+    return false;
+  }
 });

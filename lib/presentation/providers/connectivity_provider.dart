@@ -2,8 +2,8 @@
 ///
 /// Streamt Online/Offline-Zustand aus `connectivity_plus`, damit die UI
 /// (z.B. der OfflineBanner) auf Verbindungsverlust reagieren kann.
+library;
 
-import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

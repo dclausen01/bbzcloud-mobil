@@ -1,0 +1,93 @@
+# BBZ Cloud – iOS-Build für TestFlight
+#
+# Läuft in GitHub Actions (.github/workflows/build-ios.yml), nachdem
+# `flutter build ios --release --no-codesign` die Flutter-Teile gebaut hat.
+# Gebraucht werden diese Umgebungsvariablen (aus den GitHub-Secrets):
+#
+#   APPLE_TEAM_ID            Team-ID des Apple-Developer-Kontos
+#   ASC_KEY_ID               App Store Connect API-Schlüssel: Key-ID
+#   ASC_ISSUER_ID            App Store Connect API-Schlüssel: Issuer-ID
+#   ASC_KEY_P8_BASE64        Inhalt der .p8-Datei, base64-kodiert
+#   IOS_DIST_CERT_PATH       Pfad zur .p12-Datei (Workflow schreibt sie)
+#   IOS_DIST_CERT_PASSWORD   Passwort der .p12-Datei
+#   BUILD_NAME, BUILD_NUMBER Version aus pubspec.yaml
+#
+# Optional: IOS_CODE_SIGN_IDENTITY (Standard „Apple Distribution“; ältere
+# Zertifikate heißen „iPhone Distribution“).
+
+default_platform(:ios)
+
+BUNDLE_ID = "com.bbzcloud.bbzcloudMobil"
+
+platform :ios do
+  desc "Build signieren und zu TestFlight hochladen"
+  lane :deploy_testflight do
+    setup_ci
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_P8_BASE64"),
+      is_key_content_base64: true
+    )
+
+    # Jede Build-Nummer nimmt TestFlight nur einmal an. Ohne neue Nummer
+    # (z. B. nach einer reinen Doku-Änderung) wird nichts hochgeladen.
+    build_name = ENV.fetch("BUILD_NAME")
+    build_number = ENV.fetch("BUILD_NUMBER").to_i
+    latest = latest_testflight_build_number(
+      api_key: api_key,
+      app_identifier: BUNDLE_ID,
+      version: build_name,
+      initial_build_number: 0
+    ).to_i
+    if latest >= build_number
+      UI.important("Build #{build_name} (#{build_number}) ist schon bei TestFlight " \
+                   "(höchste Nummer: #{latest}). Upload übersprungen – " \
+                   "für einen neuen Upload +N in pubspec.yaml erhöhen.")
+      next
+    end
+
+    import_certificate(
+      certificate_path: ENV.fetch("IOS_DIST_CERT_PATH"),
+      certificate_password: ENV.fetch("IOS_DIST_CERT_PASSWORD"),
+      keychain_name: ENV.fetch("MATCH_KEYCHAIN_NAME"),
+      keychain_password: ENV.fetch("MATCH_KEYCHAIN_PASSWORD")
+    )
+
+    # Holt das App-Store-Profil für die App oder legt es an.
+    get_provisioning_profile(
+      api_key: api_key,
+      app_identifier: BUNDLE_ID,
+      team_id: ENV.fetch("APPLE_TEAM_ID")
+    )
+    profile_name = lane_context[SharedValues::SIGH_NAME]
+
+    update_code_signing_settings(
+      path: "Runner.xcodeproj",
+      use_automatic_signing: false,
+      team_id: ENV.fetch("APPLE_TEAM_ID"),
+      targets: ["Runner"],
+      build_configurations: ["Release"],
+      code_sign_identity: ENV.fetch("IOS_CODE_SIGN_IDENTITY", "Apple Distribution"),
+      profile_name: profile_name
+    )
+
+    build_app(
+      workspace: "Runner.xcworkspace",
+      scheme: "Runner",
+      configuration: "Release",
+      export_method: "app-store",
+      export_options: {
+        provisioningProfiles: { BUNDLE_ID => profile_name }
+      },
+      output_directory: "../build/ios/ipa",
+      output_name: "BBZCloud.ipa"
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      skip_waiting_for_build_processing: true
+    )
+  end
+end

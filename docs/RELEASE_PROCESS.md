@@ -194,31 +194,31 @@ git push origin develop
 
 #### 2. CHANGELOG.md aktualisieren
 
-Bevor du einen Release machst, aktualisiere `CHANGELOG.md`:
+Bevor du einen Release machst, ergänze `CHANGELOG.md`. Die Überschrift muss genau
+`## [VERSION]` lauten: GitHub Actions schneidet diesen Abschnitt aus und nimmt ihn
+als Text für den GitHub-Release.
 
 ```markdown
-## [1.0.1] - 2025-10-29
-
-### Hinzugefügt
-- Neue Funktion XYZ
+## [2.0.1] - 2027-01-15
 
 ### Behoben
-- Bug fix ABC
+- Beschreibung in einfachen Worten
 ```
+
+Übliche Unterabschnitte: `Neu`, `Verbessert`, `Behoben`, `Technisch`.
 
 #### 3. Version erhöhen
 
 In `pubspec.yaml`:
 
 ```yaml
-version: 1.0.1+2  # MAJOR.MINOR.PATCH+BUILD
+version: 2.0.1+51  # VERSION+BUILD
 ```
 
-**Versionierungs-Regeln:**
-- **MAJOR** (1.x.x): Breaking Changes
-- **MINOR** (x.1.x): Neue Features, abwärtskompatibel
-- **PATCH** (x.x.1): Bugfixes
-- **BUILD** (+x): Muss bei jedem Release erhöht werden
+- **VERSION** (`2.0.1`): sieht man im Store und in der App unter „Mehr → Über“.
+  Fehlerbehebungen erhöhen die letzte Stelle, neue Funktionen die mittlere.
+- **BUILD** (`+51`): wird für Google Play zum `versionCode` und für iOS zur
+  Build-Nummer. Sie muss bei **jedem** Upload größer sein als alle vorherigen.
 
 #### 4. Auf main mergen
 
@@ -228,29 +228,39 @@ git merge develop
 git push origin main
 ```
 
-#### 5. Automatischer Deployment
+#### 5. Automatisches Deployment
 
-🤖 GitHub Actions übernimmt ab hier:
+GitHub Actions (`.github/workflows/build-android.yml`) übernimmt ab hier:
 
-1. **Build-Job** läuft:
-   - Flutter Dependencies installieren
-   - Tests ausführen
-   - APK & AAB bauen
-   - Artifacts hochladen
+1. **Build-Job** (bei `main` und `develop`):
+   - Abhängigkeiten installieren, `flutter analyze` und Tests
+   - APK und AAB bauen, als Artifacts hochladen
+2. **Deploy-Job** (nur bei Push auf `main`):
+   - signiertes AAB bauen
+   - mit fastlane `deploy_alpha` in den **Alpha-Track** (geschlossener Test)
+     von Google Play hochladen
+   - GitHub-Release `vVERSION` mit dem Abschnitt aus `CHANGELOG.md` anlegen
 
-2. **Deploy-Job** läuft (nur bei main):
-   - Signiertes AAB bauen
-   - Zu Play Store hochladen (Open Testing)
-   - GitHub Release erstellen
-   - Changelog hinzufügen
+#### 6. Prüfen
 
-#### 6. Verifizierung
+1. **GitHub Actions**: Ist der Workflow grün?
+2. **Play Console**: Ist der neue Release im Track „Geschlossener Test – Alpha“?
+3. **GitHub Releases**: Stimmen die Release-Notizen?
 
-1. Gehe zu **GitHub Actions** → Prüfe Workflow-Status
-2. Gehe zu **Play Console** → Prüfe neuen Release
-3. Gehe zu **GitHub Releases** → Verifiziere Release-Notes
+**Dauer:** etwa 10–15 Minuten für den ganzen Workflow.
 
-**Dauer:** ~10-15 Minuten für kompletten Workflow
+#### 7. Für alle freigeben (Production)
+
+Wenn die Version im Alpha-Track gut läuft, wird sie für alle veröffentlicht:
+
+```bash
+cd android
+bundle exec fastlane promote_to_production
+```
+
+Oder in der Play Console: Release im Alpha-Track → „Release hochstufen“ →
+Produktion. Dort kann man auch eine **gestaffelte Einführung** wählen
+(z. B. erst 20 % der Geräte).
 
 ---
 
@@ -258,76 +268,47 @@ git push origin main
 
 ### Vor jedem Release
 
-- [ ] Alle Tests bestehen lokal
-- [ ] CHANGELOG.md aktualisiert
-- [ ] Version in pubspec.yaml erhöht
-- [ ] Keine Debug-Logs oder TODOs im Code
+- [ ] `flutter analyze` ohne Meldungen, `flutter test` grün
+- [ ] CHANGELOG.md ergänzt
+- [ ] Version und Build-Nummer in `pubspec.yaml` erhöht
 - [ ] README.md aktualisiert (falls nötig)
 
 ### Nach dem Release
 
-- [ ] GitHub Actions Workflow erfolgreich
-- [ ] App im Play Console sichtbar
-- [ ] GitHub Release erstellt
-- [ ] Tester informieren (bei Open Testing)
-- [ ] Release-Notes kommunizieren
+- [ ] GitHub Actions erfolgreich
+- [ ] Release in der Play Console sichtbar
+- [ ] GitHub-Release angelegt
+- [ ] Tester informiert
 
 ---
 
-## Release Tracks
+## Release-Tracks
 
-### Open Testing (Aktuell konfiguriert)
+### Alpha – geschlossener Test (aktuell eingerichtet)
 
-**Eigenschaften:**
-- ✅ Öffentlich über Link zugänglich
-- ✅ Unbegrenzte Tester
-- ✅ Automatische Updates
-- ⚠️ Manuelles Teilen des Links erforderlich
+- Tester werden per E-Mail-Liste oder Google-Gruppe in der Play Console
+  freigeschaltet.
+- Wer einmal über den Test-Link teilgenommen hat, bekommt neue Versionen über
+  den Play Store wie jedes andere Update – automatisch, wenn auf dem Gerät
+  „Apps automatisch aktualisieren“ an ist, sonst über „Aktualisieren“ in der
+  Play-Store-App.
+- Neue Versionen erscheinen meist nach wenigen Stunden; bei der ersten Version
+  eines Tracks und nach größeren Änderungen prüft Google länger.
 
-**Wann verwenden:**
-- Für öffentliche Beta-Tests
-- Sammeln von Feedback
-- Vor Production-Release
+### Weitere Tracks
 
-**Tester einladen:**
-1. Play Console → Testing → Open Testing
-2. Kopiere "Opt-in URL"
-3. Teile Link mit Testern
+- **Interner Test** (`bundle exec fastlane deploy_internal`): bis zu
+  100 Personen, ohne Prüfung durch Google sofort verfügbar. Gut für schnelle
+  Probeläufe.
+- **Produktion** (`promote_to_production`): öffentlich im Play Store, gestaffelte
+  Einführung möglich.
 
-### Andere Tracks
+### Track im Workflow ändern
 
-**Closed Testing (Alpha/Beta):**
-- Einladung per E-Mail
-- Begrenzte Tester-Liste
-- Feedback-System integriert
-
-**Internal Testing:**
-- Nur Team-Mitglieder
-- Sofortige Veröffentlichung
-- Ideal für QA
-
-**Production:**
-- Öffentlich im Play Store
-- Gestaffelte Veröffentlichung möglich
-- Vollständige Store-Präsenz
-
-### Track wechseln
-
-Im Fastlane Fastfile:
-
-```ruby
-# Zu Production promovieren
-bundle exec fastlane promote_to_production
-```
-
-Oder im Workflow anpassen:
-```yaml
-# .github/workflows/build-android.yml
-- name: Build and Deploy to Play Store
-  run: |
-    cd android
-    bundle exec fastlane deploy_production  # Statt deploy_open_testing
-```
+Der Deploy-Job ruft `bundle exec fastlane deploy_alpha` auf. Wer direkt in einen
+anderen Track hochladen will, ändert diese Zeile in
+`.github/workflows/build-android.yml` auf eine andere Lane aus
+`android/fastlane/Fastfile`.
 
 ---
 
@@ -371,11 +352,12 @@ flutter build appbundle --release
 
 ### Version-Konflikt
 
-**Problem:** "Version code already exists"
+**Problem:** "Version code already exists" oder "Version code ... has already been used"
 
 **Lösung:**
-1. Erhöhe BUILD-Nummer in `pubspec.yaml`
-2. Build-Nummer muss höher sein als alle vorherigen
+1. In der Play Console unter „App-Bundle-Explorer“ den höchsten bisher
+   hochgeladenen `versionCode` nachsehen.
+2. BUILD-Nummer (`+N`) in `pubspec.yaml` darüber setzen und erneut pushen.
 
 ---
 
@@ -399,7 +381,7 @@ flutter build appbundle --release
 ✅ **Do:**
 - Vor Release lokal testen
 - CI/CD Tests beobachten
-- Open Testing vor Production
+- Erst Alpha-Track, dann Production
 - Feedback von Testern einholen
 
 ❌ **Don't:**
@@ -519,7 +501,7 @@ flutter build appbundle --release
 1. ✅ **Folge der Phase-1-Checkliste** (Einmalige Einrichtung)
 2. ✅ **Warte auf Google-Überprüfung** (1-2 Tage)
 3. ✅ **Teste automatisches Deployment** (Test-Release)
-4. ✅ **Sammle Tester-Feedback** (Open Testing)
+4. ✅ **Sammle Tester-Feedback** (Alpha-Track)
 5. ✅ **Plane Production-Release** (Nach erfolgreichem Testing)
 
 ## Fragen?

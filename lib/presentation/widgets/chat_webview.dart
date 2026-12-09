@@ -5,13 +5,12 @@
 /// (ChatBridge), pushes the mobile-bridge token for SSO, and keeps the
 /// in-app theme in sync.
 ///
-/// This is intentionally separate from `EmbeddedWebViewWidget`: the chat
-/// does not need the legacy auto-login injection, BBB-link interception,
-/// download forwarding, app switcher overlay etc. – everything is handled
-/// inside the React app via the bridge.
+/// Initialisierung pro geladener Seite genau einmal: ausgelöst durch
+/// `bridgeReady` aus dem Chat oder `onLoadStop`, je nachdem, was zuerst
+/// kommt, und nur, wenn die Seite wirklich der Chat ist.
+library;
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,37 +20,44 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 
 import 'package:bbzcloud_mobil/core/constants/app_config.dart';
 import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
-import 'package:bbzcloud_mobil/core/utils/platform_utils.dart';
 import 'package:bbzcloud_mobil/data/services/chat_auth_service.dart';
 import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/chat_state_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
-import 'package:bbzcloud_mobil/presentation/screens/webview_screen.dart';
-import 'package:bbzcloud_mobil/presentation/widgets/app_switcher_overlay.dart';
-import 'package:bbzcloud_mobil/presentation/widgets/draggable_overlay_button.dart';
+import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
+import 'package:bbzcloud_mobil/services/account_service.dart';
 import 'package:bbzcloud_mobil/services/app_icon_badge.dart';
 import 'package:bbzcloud_mobil/services/chat_bridge.dart';
 import 'package:bbzcloud_mobil/services/download_service.dart';
-import 'package:bbzcloud_mobil/services/push_service.dart';
 
 class ChatWebView extends ConsumerStatefulWidget {
   const ChatWebView({super.key});
 
   @override
-  ConsumerState<ChatWebView> createState() => _ChatWebViewState();
+  ConsumerState<ChatWebView> createState() => ChatWebViewState();
 }
 
-class _ChatWebViewState extends ConsumerState<ChatWebView> {
+/// Öffentlich, damit die Startseite die Zurück-Taste weiterreichen kann
+/// ([handleBack]).
+class ChatWebViewState extends ConsumerState<ChatWebView> {
   InAppWebViewController? _controller;
   ChatBridge? _bridge;
   double _progress = 0;
   bool _failed = false;
   String? _error;
-  bool _showAppSwitcher = false;
 
-  // Avoid replaying setToken / setTheme on every minor reload.
+  /// Token für diese WebView schon an den Chat übergeben.
   bool _tokenPushed = false;
+
+  /// Direkt-Anmeldung (Rückfall) nur einmal pro WebView versuchen.
+  bool _directLoginTried = false;
   ThemeMode? _lastTheme;
+
+  // Jede neue Hauptseite zählt hoch; initialisiert wird je Seite einmal.
+  int _page = 0;
+  int _initializedPage = -1;
+  Future<void>? _initRun;
+  bool _initAgain = false;
 
   // Wird hochgezaehlt, wenn Android den WebView-Renderer-Prozess killt
   // (OOM im Hintergrund). Der Key-Wechsel erzwingt eine komplette
@@ -60,18 +66,47 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
   int _webViewEpoch = 0;
 
   void _recreateWebView(String reason) {
-    logger.warning('ChatWebView renderer lost ($reason) — recreating WebView');
+    logger.warning('ChatWebView wird neu erstellt ($reason)');
     if (!mounted) return;
+    ref.read(chatStateProvider.notifier).setReady(false);
     setState(() {
       _webViewEpoch++;
       _controller = null;
       _bridge = null;
       _tokenPushed = false;
+      _directLoginTried = false;
       _lastTheme = null;
+      _initializedPage = -1;
       _progress = 0;
       _failed = false;
       _error = null;
     });
+  }
+
+  /// Zur Übersicht des Chats (Tipp auf den schon gewählten Chat-Bereich).
+  Future<void> goToChatHome() async {
+    await _bridge?.navigate('/');
+  }
+
+  /// Zurück-Taste, solange der Chat zu sehen ist: Der Chat schließt
+  /// zuerst selbst, was offen ist; auf der Startsicht geht die App in den
+  /// Hintergrund.
+  Future<void> handleBack() async {
+    final c = _controller;
+    if (c == null) {
+      await SystemNavigator.pop();
+      return;
+    }
+    if (await _chatHandledBack(c)) return;
+    if (ref.read(chatStateProvider).currentPath == '/') {
+      await SystemNavigator.pop();
+      return;
+    }
+    if (await c.canGoBack()) {
+      await c.goBack();
+      return;
+    }
+    await SystemNavigator.pop();
   }
 
   @override
@@ -83,27 +118,17 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
       _pushTheme(next);
     });
 
-    // Push deeplinks (set by a push tap, future routing layer, …).
-    ref.listen(chatStateProvider.select((s) => s.pendingDeeplink),
-        (prev, next) {
-      if (next != null && next.isNotEmpty) {
-        _bridge?.navigate(next);
-        ref.read(chatStateProvider.notifier).consumeDeeplink();
-      }
-    });
-
-    // Zoom-Setting: Auf Wertänderung den WebView neu skalieren.
     ref.listen<int>(webviewZoomProvider, (prev, next) {
       _applyZoom(next);
     });
 
-    // The React app fires `bridgeReady` from its very first useEffect.
-    // Whichever happens first – onLoadStop or bridgeReady – we want to
-    // push the initial state (token + theme) exactly once.
+    // Neues Konto oder neues Passwort: alte Chat-Sitzung verwerfen.
+    ref.listen<int>(chatSessionRevisionProvider, (prev, next) {
+      _resetChatSession();
+    });
+
     ref.listen<bool>(chatStateProvider.select((s) => s.ready), (prev, next) {
-      if (next == true) {
-        _injectInitialBridgeState();
-      }
+      if (next) _initBridge();
     });
 
     // StackFit.expand: forces the InAppWebView (non-Positioned child) to
@@ -111,74 +136,19 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
     // ambiguous intrinsic height which produces a white strip at the top
     // that the chat content can scroll under – classic flutter_inappwebview
     // gotcha when nested inside a Stack.
-    return PopScope(
-      // canPop=false → wir interceptn IMMER. So funktioniert auch die
-      // Edge-Swipe-Geste (Android 13+ Predictive Back, dafür braucht es
-      // android:enableOnBackInvokedCallback="true" im Manifest).
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        if (_showAppSwitcher) {
-          setState(() => _showAppSwitcher = false);
-          return;
-        }
-        final c = _controller;
-        if (c == null) {
-          await SystemNavigator.pop();
-          return;
-        }
-
-        // 0) Schnellpfad: Wenn das React-Frontend ueber notifyRouteChange
-        //    gemeldet hat, dass wir auf der Root-Sicht sind, koennen wir
-        //    den JS-Round-Trip sparen und direkt in den Hintergrund.
-        //    (Modals/Bottom-Sheets aendern den Pfad nicht, also gilt das
-        //    nur fuer Top-Level Root-Sicht ohne offenes Overlay.)
-        final path = ref.read(chatStateProvider).currentPath;
-        if (path == '/') {
-          // Trotzdem 1x handleBack fragen - falls ein Modal offen ist,
-          // soll der React-Chat das selbst schliessen koennen.
-          try {
-            final res = await c.evaluateJavascript(source:
-                "(function(){try{return !!(window.bbzChat && typeof window.bbzChat.handleBack==='function' && window.bbzChat.handleBack());}catch(e){return false}})()");
-            if (res == true || res == 'true') return;
-          } catch (_) {}
-          await SystemNavigator.pop();
-          return;
-        }
-
-        // 1) React-Chat zuerst fragen, ob er den Back-Event selbst
-        //    konsumieren will (Conversation schliessen, Modal zu, ...).
-        try {
-          final res = await c.evaluateJavascript(source:
-              "(function(){try{return !!(window.bbzChat && typeof window.bbzChat.handleBack==='function' && window.bbzChat.handleBack());}catch(e){return false}})()");
-          if (res == true || res == 'true') {
-            return; // React hat den Back konsumiert.
-          }
-        } catch (_) {
-          // ignore - fallback auf native History.
-        }
-
-        // 2) Native WebView-History (klassische href-Navigation).
-        if (await c.canGoBack()) {
-          await c.goBack();
-          return;
-        }
-
-        // 3) Top-Level: App in den Hintergrund.
-        await SystemNavigator.pop();
-      },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
+    //
+    // Die Zurück-Taste behandelt die Startseite (HomeShell) und ruft
+    // [handleBack] auf.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
         InAppWebView(
           key: ValueKey('chat-webview-$_webViewEpoch'),
           initialUrlRequest: URLRequest(url: WebUri(AppConfig.chatUrl)),
           initialSettings: InAppWebViewSettings(
             javaScriptEnabled: true,
-            // true, damit der Chat per window.open() Datei-Previews
-            // aufmachen kann. Wir fangen das via onCreateWindow ab und
-            // oeffnen es in einer in-app WebView (oder bei Downloads
-            // direkt im DownloadService).
+            // window.open() für Datei-Vorschauen; abgefangen in
+            // onCreateWindow.
             javaScriptCanOpenWindowsAutomatically: true,
             supportMultipleWindows: true,
             mediaPlaybackRequiresUserGesture: false,
@@ -187,56 +157,34 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
             thirdPartyCookiesEnabled: true,
             cacheEnabled: true,
             supportZoom: false,
-            // Initial-Zoom aus Settings (Default 110%). Änderungen
-            // werden zur Laufzeit via _applyZoom() reingedrückt.
+            mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
+            allowFileAccess: false,
             textZoom: ref.read(webviewZoomProvider),
             // Transparent background prevents the white strip that the
             // platform draws while the React app boots.
             transparentBackground: true,
-            // Auto-grant der React-App getUserMedia()-Requests fuer
-            // Sprachnachrichten und Voice/Video-Calls (s. onPermissionRequest).
             iframeAllow: 'camera; microphone',
             iframeAllowFullscreen: true,
             allowsInlineMediaPlayback: true,
-            // Downloads aktivieren - sonst feuert onDownloadStartRequest
-            // gar nicht.
             useOnDownloadStart: true,
           ),
-          onPermissionRequest: (controller, request) async {
-            // Bevor wir dem WebView GRANT zurückgeben, müssen die
-            // App-Level-Permissions auf OS-Ebene tatsächlich vorhanden
-            // sein – sonst nutzt unser GRANT nichts und getUserMedia()
-            // schlägt fehl ("Mikrofonzugriff verweigert").
-            await _ensureMediaPermissions(request.resources);
-            return PermissionResponse(
-              resources: request.resources,
-              action: PermissionResponseAction.GRANT,
-            );
-          },
-          onDownloadStartRequest: (controller, request) async {
-            // Klassische "Content-Disposition: attachment"-Downloads
-            // oder <a href="..." download> Klicks.
-            await _handleDownload(request);
-          },
-          onCreateWindow: (controller, createWindowAction) async {
-            // window.open() / target=_blank: zB. fuer Bild-/PDF-Previews.
-            // Wir oeffnen das in einer in-app WebView, die selber
-            // Downloads + Bilder anzeigen kann - statt im System-Browser.
-            final url = createWindowAction.request.url?.toString();
-            if (url == null || url.isEmpty) return false;
-            _openInAppPreview(url);
-            return true; // wir haben uebernommen
-          },
+          onPermissionRequest: (controller, request) =>
+              _onPermissionRequest(controller, request),
+          onDownloadStartRequest: (controller, request) =>
+              _handleDownload(controller, request),
+          onCreateWindow: (controller, action) =>
+              _onCreateWindow(controller, action),
           onWebViewCreated: (controller) {
             _controller = controller;
             _bridge = ChatBridge(
               controller: controller,
               ref: ref,
               onLogout: performChatLogout,
-            );
-            _bridge!.attachHandlers();
+            )..attachHandlers();
           },
           onLoadStart: (_, __) {
+            _page++;
+            ref.read(chatStateProvider.notifier).setReady(false);
             if (mounted) {
               setState(() {
                 _progress = 0;
@@ -246,13 +194,17 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
             }
           },
           onProgressChanged: (_, p) {
-            if (mounted) {
-              setState(() => _progress = p / 100);
-            }
+            if (mounted) setState(() => _progress = p / 100);
           },
           onLoadStop: (controller, url) async {
             if (mounted) setState(() => _progress = 1);
-            await _injectInitialBridgeState();
+            await _initBridge();
+            // Falls der Chat noch nicht so weit war und auch kein
+            // bridgeReady schickt: einmal nachfassen.
+            final page = _page;
+            Future.delayed(const Duration(seconds: 2), () {
+              if (mounted && page == _page) _initBridge();
+            });
           },
           onRenderProcessGone: (controller, detail) async {
             // Android killt den WebView-Renderer unter Speicherdruck. Die
@@ -260,16 +212,20 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
             // Screen); nur eine Neuerstellung stellt den Chat wieder her.
             _recreateWebView('renderProcessGone didCrash=${detail.didCrash}');
           },
+          onWebContentProcessDidTerminate: (controller) {
+            _recreateWebView('webContentProcessDidTerminate');
+          },
           onReceivedError: (controller, request, error) {
+            if (!(request.isForMainFrame ?? false)) return;
+            if (error.type == WebResourceErrorType.CANCELLED) return;
             logger.warning(
-                'ChatWebView load error ${error.type} ${error.description}');
-            if (request.isForMainFrame ?? false) {
-              if (mounted) {
-                setState(() {
-                  _failed = true;
-                  _error = error.description;
-                });
-              }
+              'ChatWebView load error ${error.type} ${error.description}',
+            );
+            if (mounted) {
+              setState(() {
+                _failed = true;
+                _error = error.description;
+              });
             }
           },
           onReceivedHttpError: (controller, request, response) {
@@ -302,231 +258,195 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
             ),
           ),
 
-        // Phone-only: same draggable overlay button that the other
-        // WebView apps already use, for visual consistency.
-        // Tap → AppSwitcherOverlay (jump to another app).
-        // Long-press → open the side drawer (settings, todos, …).
-        if (!PlatformUtils.isTablet(context))
-          DraggableOverlayButton(
-            onTap: () => setState(() => _showAppSwitcher = true),
-            onLongPress: () => Scaffold.maybeOf(context)?.openDrawer(),
-          ),
-
-        if (_showAppSwitcher)
-          AppSwitcherOverlay(
-            onAppSelected: (id, title, url, requiresAuth) {
-              setState(() => _showAppSwitcher = false);
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => WebViewScreen(
-                    appId: id,
-                    title: title,
-                    url: url,
-                    requiresAuth: requiresAuth,
-                  ),
-                ),
-              );
-            },
-            // Chat-Tile auf dem Chat-Screen schließt einfach den Switcher
-            // und scrollt ggf. an den Anfang. onJumpToChat = no-op.
-            onJumpToChat: () {
-              setState(() => _showAppSwitcher = false);
-              _bridge?.navigate('/');
-            },
-            onClose: () => setState(() => _showAppSwitcher = false),
-          ),
-
         if (_failed) _ErrorOverlay(message: _error, onRetry: _retry),
-        ],
-      ),
+      ],
     );
   }
 
-  Future<void> _injectInitialBridgeState() async {
-    final c = _controller;
+  Future<bool> _chatHandledBack(InAppWebViewController c) async {
+    if (!isChatPageUrl((await c.getUrl())?.toString())) return false;
+    try {
+      final res = await c.evaluateJavascript(
+        source:
+            "(function(){try{return !!(window.bbzChat && typeof window.bbzChat.handleBack==='function' && window.bbzChat.handleBack());}catch(e){return false}})()",
+      );
+      return res == true || res == 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // --- Initialisierung -------------------------------------------------------
+
+  /// Führt die Initialisierung aus; läuft schon eine, wird danach noch
+  /// einmal geprüft (z. B. bridgeReady während onLoadStop-Init).
+  Future<void> _initBridge() async {
+    final running = _initRun;
+    if (running != null) {
+      _initAgain = true;
+      return running;
+    }
+    final run = _doInitBridge();
+    _initRun = run;
+    try {
+      await run;
+    } catch (e, st) {
+      logger.error('Chat-Initialisierung fehlgeschlagen', e, st);
+    } finally {
+      _initRun = null;
+    }
+    if (_initAgain && mounted) {
+      _initAgain = false;
+      await _initBridge();
+    }
+  }
+
+  Future<void> _doInitBridge() async {
+    final page = _page;
+    if (_initializedPage == page) return;
     final b = _bridge;
-    if (c == null || b == null) return;
+    // Erst wenn die Seite der Chat ist und window.bbzChat bereitsteht.
+    if (b == null || !await b.isAvailable()) return;
 
-    // Chat ist offen → OS-Icon-Badge zuruecksetzen. Der React-Chat
-    // sendet `setBadge(n)` ueber die Bridge sobald er Unread-Counts
-    // neu berechnet hat; bis dahin ist 0 das sinnvolle Default.
+    // Chat ist offen → OS-Icon-Badge zurücksetzen, bis der Chat selbst
+    // setBadge(n) meldet.
     unawaited(AppIconBadge.clear());
-
-    // 0. Viewport / Layout Fix: erzwinge volle Höhe und entferne den
-    //    weißen Streifen, der manchmal entstand, wenn das React-App
-    //    intrinsische Höhe < Viewport meldete.
     await _applyChatLayoutFix();
 
-    // 1. Token-Injection für SSO. Erfolg ist best-effort – ohne Token
-    //    zeigt der Chat seinen eigenen Login an, das ist akzeptabel.
+    // Token für die Anmeldung. Ohne Token zeigt der Chat seine eigene
+    // Anmeldung, das ist in Ordnung.
     if (!_tokenPushed) {
       final token = await _ensureMobileToken();
+      if (!mounted || page != _page) return;
       if (token != null && token.isNotEmpty) {
-        // Bridge-Pfad: setToken() triggert serverseitig
-        // /api/auth/mobile-session und liefert dem React-Client den
-        // Session-Token, der dann in localStorage.schulchat_token landet
-        // und fuer SSE/Cookies verwendet wird.
-        //
-        // WICHTIG: Wir schreiben den mobileToken NICHT mehr selbst in
-        // localStorage.schulchat_token - das war ein Fallback aus der Zeit
-        // vor mobile-session und ist seit dem Server-Fix aktiv schaedlich:
-        // der React-Client wuerde den 64-Hex-mobileToken als Session-Token
-        // interpretieren und damit eine EventSource zu /api/events oeffnen
-        // -> Server lehnt mit "Invalid token format" ab, Doppel-Connect,
-        // unnoetiges Log-Rauschen.
-        await b.setToken(token);
-        _tokenPushed = true;
-
-        // Nach erfolgreichem SSO auch sicherstellen, dass der FCM-Token
-        // serverseitig registriert ist. Bei Returning-Usern ist das der
-        // einzige Trigger – das Welcome-Onboarding läuft nur einmal.
-        unawaited(PushService.instance.requestPermissionAndRegister());
-      } else {
-        // 1c) Letzter Versuch: Falls weder mobile-login noch Bridge-Token
-        //     funktioniert haben, fülle die React-Loginmaske direkt aus,
-        //     wenn wir Credentials haben. Das ist genau das gleiche Pattern,
-        //     das die Desktop-App (BBZ Cloud 2) verwendet.
-        await _injectDirectChatLogin();
-      }
-    }
-
-    // 2. Theme synchron halten – beim ersten Boot reicht ein push.
-    final mode = ref.read(themeModeProvider);
-    await _pushTheme(mode, force: true);
-
-    // 3. Pending Deeplink abholen, falls schon einer ansteht.
-    //    Beim Cold-Start (App ueber Notification-Tap gestartet) wird
-    //    requestDeeplink() VOR dem ersten WebView-Mount aufgerufen,
-    //    bevor unser ref.listen aktiv ist - der initiale Wert wird
-    //    also nicht gemeldet. Hier holen wir ihn einmal nach.
-    final pending = ref.read(chatStateProvider).pendingDeeplink;
-    if (pending != null && pending.isNotEmpty) {
-      logger.info('Replaying pending deeplink: $pending');
-      await b.navigate(pending);
-      ref.read(chatStateProvider.notifier).consumeDeeplink();
-    }
-  }
-
-  /// Fordert die Android/iOS-System-Permissions an, die vom WebView
-  /// als nächstes verwendet werden sollen.
-  Future<void> _ensureMediaPermissions(
-      List<PermissionResourceType> resources) async {
-    final toRequest = <ph.Permission>{};
-    for (final r in resources) {
-      final id = r.toString().toUpperCase();
-      if (id.contains('AUDIO') || id.contains('MICROPHONE')) {
-        toRequest.add(ph.Permission.microphone);
-      }
-      if (id.contains('VIDEO') || id.contains('CAMERA')) {
-        toRequest.add(ph.Permission.camera);
-      }
-    }
-    for (final p in toRequest) {
-      try {
-        final status = await p.status;
-        if (!status.isGranted) {
-          await p.request();
+        // setToken() lässt den Chat /api/auth/mobile-session aufrufen; der
+        // Sitzungs-Token landet danach im localStorage des Chats. Den
+        // mobileToken selbst schreiben wir bewusst nicht dorthin.
+        if (await b.setToken(token)) {
+          _tokenPushed = true;
         }
-      } catch (e) {
-        logger.warning('Permission request failed for $p: $e');
+      } else if (!_directLoginTried) {
+        _directLoginTried = true;
+        await _injectDirectChatLogin();
+        if (!mounted || page != _page) return;
       }
     }
+
+    await _pushTheme(ref.read(themeModeProvider), force: true);
+    _initializedPage = page;
   }
 
-  /// Klick auf <a download> oder Datei mit Content-Disposition: attachment.
-  /// Wir nutzen den selben DownloadService wie die EmbeddedWebView.
-  /// Cookies werden mitgegeben, damit das Chat-Session-Cookie greift.
-  Future<void> _handleDownload(DownloadStartRequest request) async {
+  /// Holt den Chat nach vorne: Bereich Chat, keine App davor, keine Seite
+  /// darüber.
+  /// Verwirft die Chat-Sitzung im WebView (Token und Cookies) und lädt
+  /// neu. Danach meldet sich der Chat mit den neuen Zugangsdaten an.
+  Future<void> _resetChatSession() async {
     final c = _controller;
+    if (c != null && isChatPageUrl((await c.getUrl())?.toString())) {
+      try {
+        await c.evaluateJavascript(
+          source: "try{localStorage.removeItem('schulchat_token');}catch(e){}",
+        );
+      } catch (_) {}
+    }
     try {
-      final headers = <String, String>{};
-      if (c != null) {
+      await CookieManager.instance().deleteCookies(
+        url: WebUri(AppConfig.chatBaseUrl),
+      );
+    } catch (e) {
+      logger.warning('Chat-Cookies nicht gelöscht: $e');
+    }
+    _recreateWebView('Zugangsdaten geändert');
+  }
+
+  // --- Berechtigungen, Downloads, Fenster ------------------------------------
+
+  /// Kamera/Mikrofon nur freigeben, wenn das System sie erlaubt.
+  Future<PermissionResponse> _onPermissionRequest(
+    InAppWebViewController controller,
+    PermissionRequest request,
+  ) async {
+    if (!isChatPageUrl(request.origin.toString())) {
+      return PermissionResponse(action: PermissionResponseAction.DENY);
+    }
+    final granted = <PermissionResourceType>[];
+    for (final r in request.resources) {
+      final id = r.toString().toUpperCase();
+      final perms = <ph.Permission>[
+        if (id.contains('AUDIO') || id.contains('MICROPHONE'))
+          ph.Permission.microphone,
+        if (id.contains('VIDEO') || id.contains('CAMERA')) ph.Permission.camera,
+      ];
+      if (perms.isEmpty) continue;
+      var ok = true;
+      for (final p in perms) {
         try {
-          final cookies = await CookieManager.instance().getCookies(
-            url: request.url,
-          );
-          if (cookies.isNotEmpty) {
-            headers['Cookie'] = cookies
-                .map((cookie) => '${cookie.name}=${cookie.value}')
-                .join('; ');
-          }
-        } catch (_) {}
+          ok = ok && (await p.request()).isGranted;
+        } catch (e) {
+          logger.warning('Berechtigung $p: $e');
+          ok = false;
+        }
       }
-      String? filename = request.suggestedFilename;
-      if (filename == null ||
-          filename.isEmpty ||
-          filename == 'null' ||
-          filename.endsWith('.bin')) {
-        filename = _filenameFromUrl(request.url.toString());
-      }
-      final dl = DownloadRequest(
-        url: request.url.toString(),
-        filename: filename,
-        headers: headers.isNotEmpty ? headers : null,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Download startet: $filename'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      await DownloadService().downloadFile(
-        context: context,
-        request: dl,
+      if (ok) granted.add(r);
+    }
+    if (granted.isEmpty) {
+      return PermissionResponse(action: PermissionResponseAction.DENY);
+    }
+    return PermissionResponse(
+      resources: granted,
+      action: PermissionResponseAction.GRANT,
+    );
+  }
+
+  Future<void> _handleDownload(
+    InAppWebViewController controller,
+    DownloadStartRequest request,
+  ) async {
+    try {
+      await DownloadService.instance.downloadFromWebView(
+        web: controller,
+        request: request,
+        referer: (await controller.getUrl())?.toString(),
       );
     } catch (e, st) {
       logger.error('Chat-Download fehlgeschlagen', e, st);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Download fehlgeschlagen: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
     }
   }
 
-  String _filenameFromUrl(String url) {
-    try {
-      final uri = Uri.parse(url);
-      if (uri.pathSegments.isNotEmpty) {
-        final last = uri.pathSegments.last;
-        if (last.contains('.') && !last.endsWith('.')) {
-          return Uri.decodeComponent(last);
-        }
-      }
-      if (uri.queryParameters.containsKey('filename')) {
-        return uri.queryParameters['filename']!;
-      }
-    } catch (_) {}
-    return 'download_${DateTime.now().millisecondsSinceEpoch}';
-  }
-
-  /// In-app Preview-WebView fuer window.open() / target=_blank.
-  /// Bekommt vom Parent Cookies + User-Agent uebergeben, damit
-  /// authentifizierte Datei-Previews und Downloads funktionieren.
-  void _openInAppPreview(String url) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => WebViewScreen(
-          appId: 'chat_preview',
-          title: 'Vorschau',
-          url: url,
-          requiresAuth: false,
+  /// window.open() / target=_blank, z. B. Datei-Vorschauen: in einer
+  /// eigenen Seite der App öffnen. blob:- und data:-Adressen gehören zur
+  /// Chat-Seite und werden direkt gespeichert.
+  Future<bool> _onCreateWindow(
+    InAppWebViewController controller,
+    CreateWindowAction action,
+  ) async {
+    final url = action.request.url;
+    final scheme = url?.scheme.toLowerCase();
+    if (url != null && (scheme == 'blob' || scheme == 'data')) {
+      unawaited(
+        _handleDownload(
+          controller,
+          DownloadStartRequest(url: url, contentLength: -1),
         ),
-      ),
+      );
+      return false;
+    }
+    if (!mounted) return false;
+    final text = url?.toString();
+    AppScreen.openUrl(
+      context,
+      url: (text == null || text.isEmpty) ? 'about:blank' : text,
+      title: 'Vorschau',
+      windowId: action.windowId,
     );
+    return true;
   }
 
   Future<void> _applyZoom(int zoom) async {
     final c = _controller;
     if (c == null) return;
     try {
-      await c.setSettings(
-        settings: InAppWebViewSettings(textZoom: zoom),
-      );
+      await c.setSettings(settings: InAppWebViewSettings(textZoom: zoom));
     } catch (e) {
       logger.warning('Chat applyZoom failed: $e');
     }
@@ -540,9 +460,9 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
     final c = _controller;
     if (c == null) return;
     try {
-      await c.evaluateJavascript(source: r'''
+      await c.evaluateJavascript(
+        source: r'''
         (function() {
-          // Sicherstellen, dass viewport-meta passt
           let vp = document.querySelector('meta[name=viewport]');
           if (!vp) {
             vp = document.createElement('meta');
@@ -551,7 +471,6 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
           }
           vp.content = 'width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no';
 
-          // CSS: html/body auf 100dvh fixieren, Body nicht scrollen.
           if (!document.getElementById('bbz-chat-layout-fix')) {
             const s = document.createElement('style');
             s.id = 'bbz-chat-layout-fix';
@@ -572,130 +491,80 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
             document.head.appendChild(s);
           }
         })();
-      ''');
+      ''',
+      );
     } catch (e) {
       logger.warning('Chat layout fix failed: $e');
     }
   }
 
-  /// Direkter Auto-Login wie in BBZ Cloud 2: ruft `/api/login` aus
-  /// dem WebView-Kontext heraus auf, speichert das Token und reloaded.
-  /// Holt zusätzlich das Token zurück nach Flutter, damit wir es als
-  /// Bearer für /api/push-tokens benutzen können.
+  /// Rückfall wie in BBZ Cloud 2, wenn kein mobileToken zu bekommen war:
+  /// meldet die Chat-Seite über `/api/login` direkt an. Läuft nur auf der
+  /// Chat-Seite; die Zugangsdaten gehen als Argumente, nicht als Quelltext.
   Future<void> _injectDirectChatLogin() async {
     final c = _controller;
     if (c == null) return;
-    final creds = CredentialService.instance;
-    final email = await creds.loadEmail();
-    final password = await creds.loadPassword();
-    if (email == null || password == null || password.isEmpty) return;
-    final securityPassword = await creds.loadSecurityPassword();
-    final secPwd =
-        (securityPassword != null && securityPassword.isNotEmpty)
-            ? securityPassword
-            : password;
+    if (!isChatPageUrl((await c.getUrl())?.toString())) return;
+    final creds = await CredentialService.instance.loadCredentials();
+    if (!creds.hasAllCredentials) return;
 
     try {
-      // Rückgabewerte:
-      //   "ALREADY:<token>"  – schon eingeloggt, Token aus localStorage
-      //   "OK:<token>"       – frisch eingeloggt
-      //   "HTTP_<status>"    – API-Fehler
-      //   "NO_TOKEN"         – Response ohne Token
-      //   "ERR:<msg>"        – Exception
-      final result = await c.evaluateJavascript(source: '''
-        (async function() {
-          try {
-            const existing = localStorage.getItem('schulchat_token');
-            if (existing) {
-              try {
-                const r = await fetch('/api/me', {
-                  headers: { 'Authorization': 'Bearer ' + existing }
-                });
-                if (r.ok) return 'ALREADY:' + existing;
-                localStorage.removeItem('schulchat_token');
-              } catch (e) {
-                return 'ALREADY:' + existing; // network: trust token
-              }
+      // 'ALREADY' – schon angemeldet, 'OK' – frisch angemeldet,
+      // 'HTTP_<status>', 'NO_TOKEN', 'WRONG_ORIGIN'
+      final result = await c.callAsyncJavaScript(
+        functionBody: r'''
+          if (location.origin !== origin) return 'WRONG_ORIGIN';
+          const existing = localStorage.getItem('schulchat_token');
+          if (existing) {
+            try {
+              const r = await fetch('/api/me', {
+                headers: { 'Authorization': 'Bearer ' + existing }
+              });
+              if (r.ok) return 'ALREADY';
+              localStorage.removeItem('schulchat_token');
+            } catch (e) {
+              return 'ALREADY';
             }
-            const res = await fetch('/api/login', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                email: ${jsonEncode(email)},
-                password: ${jsonEncode(password)},
-                securityPassword: ${jsonEncode(secPwd)}
-              })
-            });
-            if (!res.ok) return 'HTTP_' + res.status;
-            const data = await res.json();
-            if (data && data.token) {
-              localStorage.setItem('schulchat_token', data.token);
-              return 'OK:' + data.token;
-            }
-            return 'NO_TOKEN';
-          } catch (e) {
-            return 'ERR:' + (e && e.message || 'unknown');
           }
-        })()
-      ''');
-      final str = result?.toString() ?? '';
-      logger.info('Chat direct-login result: ${str.startsWith('OK:') || str.startsWith('ALREADY:') ? str.substring(0, str.indexOf(':') + 1) + '<token>' : str}');
-
-      String? sessionToken;
-      if (str.startsWith('OK:')) {
-        sessionToken = str.substring(3);
-      } else if (str.startsWith('ALREADY:')) {
-        sessionToken = str.substring(8);
-      }
-
-      if (sessionToken != null && sessionToken.isNotEmpty) {
-        _tokenPushed = true;
-        // Der Direct-Flow hat die WebView/React-Seite eingeloggt
-        // (localStorage.schulchat_token ist gesetzt). Fuer Push brauchen
-        // wir aber den 64-Hex `mobileToken` aus /api/auth/mobile-login -
-        // den holen wir jetzt separat. Falls das fehlschlaegt: kein Push,
-        // aber Chat selbst funktioniert weiter.
-        await _fetchAndStoreMobileToken();
-
-        if (str.startsWith('OK:')) {
-          await c.reload();
-        }
-      }
-    } catch (e) {
-      logger.warning('Chat direct-login failed: $e');
-    }
-  }
-
-  /// Holt /api/auth/mobile-login und cached den zurueckgegebenen
-  /// `mobileToken`. Wird erst nach erfolgreichem Direct-Login (oder beim
-  /// Boot, wenn das Token im Cache als ungueltig erkannt wurde) aufgerufen.
-  /// Loest danach die Push-Registrierung aus.
-  Future<void> _fetchAndStoreMobileToken() async {
-    final creds = CredentialService.instance;
-    final email = await creds.loadEmail();
-    final password = await creds.loadPassword();
-    if (email == null || password == null || password.isEmpty) return;
-    final securityPassword = await creds.loadSecurityPassword();
-    try {
-      final token = await ChatAuthService.instance.mobileLogin(
-        email: email,
-        password: password,
-        securityPassword:
-            (securityPassword?.isNotEmpty ?? false) ? securityPassword : password,
+          const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, securityPassword })
+          });
+          if (!res.ok) return 'HTTP_' + res.status;
+          const data = await res.json();
+          if (data && data.token) {
+            localStorage.setItem('schulchat_token', data.token);
+            return 'OK';
+          }
+          return 'NO_TOKEN';
+        ''',
+        arguments: {
+          'origin': AppConfig.chatBaseUrl,
+          'email': creds.email!.trim(),
+          'password': creds.password!,
+          'securityPassword': creds.effectiveSecurityPassword,
+        },
       );
-      await creds.saveChatMobileToken(token);
-      logger.info('mobile-login OK (mobileToken len=${token.length})');
-      unawaited(PushService.instance.requestPermissionAndRegister());
+      final outcome = result?.value?.toString() ?? result?.error ?? '';
+      logger.info('Chat-Direktanmeldung: $outcome');
+
+      if (outcome == 'OK' || outcome == 'ALREADY') {
+        _tokenPushed = true;
+        // Den mobileToken für die nächsten Starts holen; schlägt das
+        // fehl, funktioniert der Chat trotzdem.
+        unawaited(AccountService.signInToChat(creds));
+        if (outcome == 'OK') await c.reload();
+      }
     } catch (e) {
-      logger.warning('mobile-login refresh failed: $e');
+      logger.warning('Chat-Direktanmeldung fehlgeschlagen: $e');
     }
   }
 
   Future<void> _pushTheme(ThemeMode mode, {bool force = false}) async {
     if (!force && _lastTheme == mode) return;
     _lastTheme = mode;
-    final resolved = _resolveBrightness(mode);
-    await _bridge?.setTheme(resolved);
+    await _bridge?.setTheme(_resolveBrightness(mode));
   }
 
   ThemeMode _resolveBrightness(ThemeMode mode) {
@@ -712,27 +581,19 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
     if (cached != null && _looksLikeMobileToken(cached)) return cached;
 
     if (cached != null && cached.isNotEmpty) {
-      // Cache enthielt aelteres Schrott-Token (z.B. ein
-      // schulchat_token, das frueher faelschlich hier abgelegt wurde).
+      // Älteres Format (früher landete hier fälschlich ein schulchat_token).
       logger.info('Discarding cached non-mobile-token (len=${cached.length})');
       await creds.deleteChatMobileToken();
     }
 
-    final email = await creds.loadEmail();
-    final password = await creds.loadPassword();
-    if (email == null || password == null || password.isEmpty) {
-      // Kein Passwort gespeichert → der Chat-Login-Screen springt ein.
-      return null;
-    }
-
-    final securityPassword = await creds.loadSecurityPassword();
+    final all = await creds.loadCredentials();
+    if (!all.hasAllCredentials) return null;
 
     try {
       final token = await ChatAuthService.instance.mobileLogin(
-        email: email,
-        password: password,
-        securityPassword:
-            securityPassword?.isNotEmpty == true ? securityPassword : password,
+        email: all.email!.trim(),
+        password: all.password!,
+        securityPassword: all.effectiveSecurityPassword,
       );
       await creds.saveChatMobileToken(token);
       return token;
@@ -747,8 +608,7 @@ class _ChatWebViewState extends ConsumerState<ChatWebView> {
   /// und Schul.cloud-Tokens enthalten ":" und sind deutlich laenger.
   static bool _looksLikeMobileToken(String s) {
     if (s.length != 64) return false;
-    final hex = RegExp(r'^[0-9a-fA-F]+$');
-    return hex.hasMatch(s);
+    return RegExp(r'^[0-9a-fA-F]+$').hasMatch(s);
   }
 
   void _retry() {

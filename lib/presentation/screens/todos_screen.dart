@@ -1,15 +1,24 @@
-/// BBZCloud Mobile - Todos Screen
-/// 
-/// Todo list management screen
-/// 
-/// @version 0.1.0
+/// BBZ Cloud Mobile - Aufgaben
+///
+/// Offene Aufgaben oben, erledigte zusammengeklappt darunter. Ordner als
+/// Chips, Sortierung im Menü. Antippen bearbeitet, nach rechts wischen
+/// hakt ab, nach links wischen löscht (mit „Rückgängig“). In der eigenen
+/// Reihenfolge lassen sich offene Aufgaben am Griff verschieben.
+library;
+
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-import 'package:bbzcloud_mobil/core/theme/app_theme.dart';
+
+import 'package:bbzcloud_mobil/core/utils/date_labels.dart';
 import 'package:bbzcloud_mobil/data/models/todo.dart';
 import 'package:bbzcloud_mobil/presentation/providers/todo_provider.dart';
+import 'package:bbzcloud_mobil/presentation/widgets/todo_editor_sheet.dart';
+import 'package:bbzcloud_mobil/services/reminder_service.dart';
+
+enum _Menu { newFolder, deleteFolder, clearCompleted }
 
 class TodosScreen extends ConsumerStatefulWidget {
   const TodosScreen({super.key});
@@ -19,712 +28,696 @@ class TodosScreen extends ConsumerStatefulWidget {
 }
 
 class _TodosScreenState extends ConsumerState<TodosScreen> {
-  TodoFilter _currentFilter = TodoFilter.all;
-  int? _editingTodoId;
-  final TextEditingController _editController = TextEditingController();
+  // Eigener Messenger: Meldungen erscheinen über dem Knopf „Aufgabe“
+  // statt verdeckt unter der äußeren Navigationsleiste.
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  bool _showCompleted = false;
 
-  @override
-  void dispose() {
-    _editController.dispose();
-    super.dispose();
+  TodoNotifier get _notifier => ref.read(todoProvider.notifier);
+
+  void _snack(String text, {SnackBarAction? action}) {
+    _messenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text), action: action));
+  }
+
+  Future<void> _checkReminderPermission(DateTime? reminderAt) async {
+    if (reminderAt == null || !reminderAt.isAfter(DateTime.now())) return;
+    final reminders = ReminderService.instance;
+    if (!reminders.available) return;
+    if (!await reminders.ensurePermission() && mounted) {
+      _snack(
+        'Benachrichtigungen sind ausgeschaltet. Erlaube sie in den '
+        'Systemeinstellungen, damit die Erinnerung erscheint.',
+      );
+    }
+  }
+
+  Future<void> _add() async {
+    final state = ref.read(todoProvider);
+    final result = await showTodoEditor(
+      context,
+      folders: state.folders,
+      folder: state.selectedFolder,
+    );
+    if (result == null || result.delete) return;
+    await _notifier.addTodo(
+      result.text,
+      priority: result.priority,
+      dueDate: result.dueDate,
+      reminderAt: result.reminderAt,
+      folder: result.folder,
+    );
+    await _checkReminderPermission(result.reminderAt);
+  }
+
+  Future<void> _edit(Todo todo) async {
+    final state = ref.read(todoProvider);
+    final result = await showTodoEditor(
+      context,
+      todo: todo,
+      folders: state.folders,
+      folder: state.selectedFolder,
+    );
+    if (result == null) return;
+    if (result.delete) {
+      await _delete(todo);
+      return;
+    }
+    await _notifier.updateTodo(
+      todo.copyWith(
+        text: result.text,
+        priority: result.priority,
+        dueDate: result.dueDate,
+        clearDueDate: result.dueDate == null,
+        reminderAt: result.reminderAt,
+        clearReminder: result.reminderAt == null,
+        folder: result.folder,
+      ),
+    );
+    if (result.reminderAt != todo.reminderAt) {
+      await _checkReminderPermission(result.reminderAt);
+    }
+    if (mounted && result.folder != todo.folder) {
+      _snack('Verschoben nach „${result.folder}“');
+    }
+  }
+
+  Future<void> _delete(Todo todo) async {
+    final deleted = await _notifier.deleteTodo(todo.id);
+    if (deleted == null || !mounted) return;
+    _snack(
+      'Aufgabe gelöscht',
+      action: SnackBarAction(
+        label: 'Rückgängig',
+        onPressed: () => _notifier.restoreTodo(deleted),
+      ),
+    );
+  }
+
+  void _toggle(Todo todo) {
+    HapticFeedback.selectionClick();
+    _notifier.toggleTodo(todo.id);
+    if (!todo.completed) {
+      _snack(
+        'Erledigt',
+        action: SnackBarAction(
+          label: 'Rückgängig',
+          onPressed: () => _notifier.toggleTodo(todo.id),
+        ),
+      );
+    }
+  }
+
+  void _reorder(List<Todo> open, int oldIndex, int newIndex) {
+    if (oldIndex < newIndex) newIndex -= 1;
+    final ids = open.map((t) => t.id).toList();
+    ids.insert(newIndex, ids.removeAt(oldIndex));
+    _notifier.reorderVisible(ids);
+  }
+
+  Future<void> _newFolder() async {
+    final folders = ref.read(todoProvider).folders;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _FolderNameDialog(existing: folders),
+    );
+    if (name == null) return;
+    final error = await _notifier.addFolder(name);
+    if (error != null && mounted) _snack(error);
+  }
+
+  Future<void> _deleteFolder() async {
+    final state = ref.read(todoProvider);
+    final folder = state.selectedFolder;
+    if (folder == kDefaultTodoFolder) return;
+    final count = state.todos.where((t) => t.folder == folder).length;
+    final ok = await _confirm(
+      title: 'Ordner „$folder“ löschen?',
+      body: count == 0
+          ? 'Der Ordner ist leer.'
+          : count == 1
+              ? 'Die Aufgabe darin kommt in den Ordner „$kDefaultTodoFolder“.'
+              : 'Die $count Aufgaben darin kommen in den Ordner '
+                  '„$kDefaultTodoFolder“.',
+      action: 'Löschen',
+    );
+    if (ok) await _notifier.deleteFolder(folder);
+  }
+
+  Future<void> _clearCompleted() async {
+    final count = ref.read(completedTodosProvider).length;
+    if (count == 0) return;
+    final ok = await _confirm(
+      title: 'Erledigte Aufgaben löschen?',
+      body: count == 1
+          ? 'Eine erledigte Aufgabe wird gelöscht.'
+          : '$count erledigte Aufgaben werden gelöscht.',
+      action: 'Löschen',
+    );
+    if (!ok) return;
+    await _notifier.clearCompleted();
+  }
+
+  Future<bool> _confirm({
+    required String title,
+    required String body,
+    required String action,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
   }
 
   @override
   Widget build(BuildContext context) {
-    final todoState = ref.watch(todoProvider);
-    final filteredTodos = ref.watch(filteredTodosProvider(_currentFilter));
-    final activeTodoCount = ref.watch(activeTodoCountProvider);
+    final state = ref.watch(todoProvider);
+    final open = ref.watch(openTodosProvider);
+    final done = ref.watch(completedTodosProvider);
+    final manual = state.sortOrder == TodoSortOrder.manual;
+    final scheme = Theme.of(context).colorScheme;
+    final now = DateTime.now();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Aufgaben'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.create_new_folder),
-            onPressed: () => _showFolderDialog(context),
-            tooltip: 'Ordner verwalten',
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Folder Selector
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            child: DropdownButtonFormField<String>(
-              value: todoState.selectedFolder,
-              decoration: const InputDecoration(
-                labelText: 'Ordner',
-                prefixIcon: Icon(Icons.folder_open),
-                border: OutlineInputBorder(),
-              ),
-              items: todoState.folders.map((folder) {
-                return DropdownMenuItem(
-                  value: folder,
-                  child: Text(folder),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  ref.read(todoProvider.notifier).selectFolder(value);
-                }
-              },
-            ),
-          ),
-
-          // Sort Order Dropdown
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
-            ),
-            child: DropdownButtonFormField<TodoSortOrder>(
-              value: todoState.sortOrder,
-              decoration: const InputDecoration(
-                labelText: 'Sortierung',
-                prefixIcon: Icon(Icons.sort),
-                border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
-              ),
-              items: TodoSortOrder.values.map((sortOrder) {
-                return DropdownMenuItem(
-                  value: sortOrder,
-                  child: Text(sortOrder.displayName),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  ref.read(todoProvider.notifier).setSortOrder(value);
-                }
-              },
-            ),
-          ),
-
-          // Filter Tabs
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: SegmentedButton<TodoFilter>(
-              segments: [
-                ButtonSegment(
-                  value: TodoFilter.all,
-                  label: Text(TodoFilter.all.displayName),
-                ),
-                ButtonSegment(
-                  value: TodoFilter.active,
-                  label: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(TodoFilter.active.displayName),
-                      if (activeTodoCount > 0) ...[
-                        const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '$activeTodoCount',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.onPrimary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                ButtonSegment(
-                  value: TodoFilter.completed,
-                  label: Text(TodoFilter.completed.displayName),
-                ),
-              ],
-              selected: {_currentFilter},
-              onSelectionChanged: (Set<TodoFilter> selected) {
-                setState(() {
-                  _currentFilter = selected.first;
-                });
-              },
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-
-          // Todo List
-          Expanded(
-            child: filteredTodos.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.check_circle_outline,
-                          size: 64,
-                          color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          'Keine Aufgaben vorhanden',
-                          style: AppTextStyles.body1.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : todoState.sortOrder == TodoSortOrder.manual
-                    ? ReorderableListView.builder(
-                        itemCount: filteredTodos.length,
-                        onReorder: (oldIndex, newIndex) {
-                          if (oldIndex < newIndex) {
-                            newIndex -= 1;
-                          }
-                          final reordered = List<Todo>.from(filteredTodos);
-                          final todo = reordered.removeAt(oldIndex);
-                          reordered.insert(newIndex, todo);
-                          ref.read(todoProvider.notifier).reorderTodos(reordered);
-                        },
-                        itemBuilder: (context, index) {
-                          final todo = filteredTodos[index];
-                          final isEditing = _editingTodoId == todo.id;
-
-                          return Dismissible(
-                            key: Key('todo_${todo.id}'),
-                            background: Container(
-                              color: Theme.of(context).colorScheme.error,
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: AppSpacing.md),
-                              child: Icon(
-                                Icons.delete,
-                                color: Theme.of(context).colorScheme.onError,
-                              ),
-                            ),
-                            direction: DismissDirection.endToStart,
-                            onDismissed: (direction) {
-                              ref.read(todoProvider.notifier).deleteTodo(todo.id);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Aufgabe gelöscht'),
-                                  duration: Duration(seconds: 2),
-                                ),
-                              );
-                            },
-                            child: _buildTodoCard(todo, isEditing),
-                          );
-                        },
-                      )
-                    : ListView.builder(
-                        itemCount: filteredTodos.length,
-                        itemBuilder: (context, index) {
-                          final todo = filteredTodos[index];
-                          final isEditing = _editingTodoId == todo.id;
-
-                          return Dismissible(
-                            key: Key('todo_${todo.id}'),
-                            background: Container(
-                              color: Theme.of(context).colorScheme.error,
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: AppSpacing.md),
-                              child: Icon(
-                                Icons.delete,
-                                color: Theme.of(context).colorScheme.onError,
-                              ),
-                            ),
-                            direction: DismissDirection.endToStart,
-                            onDismissed: (direction) {
-                              ref.read(todoProvider.notifier).deleteTodo(todo.id);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Aufgabe gelöscht'),
-                                  duration: Duration(seconds: 2),
-                                ),
-                              );
-                            },
-                            child: _buildTodoCard(todo, isEditing),
-                          );
-                        },
-                      ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddTodoDialog(context),
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
-
-  Widget _buildTodoCard(Todo todo, bool isEditing) {
-    // Determine border color based on due date status
-    Color borderColor = todo.effectivePriority.color.withOpacity(0.5);
-    if (todo.isOverdue) {
-      borderColor = Colors.red;
-    } else if (todo.isDueToday) {
-      borderColor = Colors.orange;
+    final openCounts = <String, int>{};
+    for (final t in state.todos) {
+      if (!t.completed) openCounts[t.folder] = (openCounts[t.folder] ?? 0) + 1;
     }
 
-    return Card(
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xs,
-      ),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: borderColor,
-          width: 3,
-        ),
-      ),
-      child: ListTile(
-        leading: Checkbox(
-          value: todo.completed,
-          onChanged: (_) {
-            ref.read(todoProvider.notifier).toggleTodo(todo.id);
-          },
-        ),
-        title: isEditing
-            ? TextField(
-                controller: _editController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  hintText: 'Aufgabe eingeben...',
-                ),
-                onSubmitted: (value) {
-                  ref.read(todoProvider.notifier).updateTodo(todo.id, value);
-                  setState(() {
-                    _editingTodoId = null;
-                  });
-                },
-              )
-            : Text(
-                todo.text,
-                style: todo.completed
-                    ? TextStyle(
-                        decoration: TextDecoration.lineThrough,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      )
-                    : null,
-              ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                // Priority Badge
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: todo.priority.color.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: todo.priority.color,
-                      width: 1,
-                    ),
-                  ),
-                  child: Text(
-                    todo.priority.displayName,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: todo.priority.color,
-                    ),
-                  ),
-                ),
-                // Created Date
-                Text(
-                  DateFormat('dd.MM.yyyy').format(todo.createdAt),
-                  style: AppTextStyles.caption,
-                ),
-                // Due Date Badge
-                if (todo.dueDate != null) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: todo.isOverdue
-                          ? Colors.red.withOpacity(0.2)
-                          : todo.isDueToday
-                              ? Colors.orange.withOpacity(0.2)
-                              : Colors.blue.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: todo.isOverdue
-                            ? Colors.red
-                            : todo.isDueToday
-                                ? Colors.orange
-                                : Colors.blue,
-                        width: 1,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          todo.isOverdue
-                              ? Icons.warning
-                              : Icons.calendar_today,
-                          size: 12,
-                          color: todo.isOverdue
-                              ? Colors.red
-                              : todo.isDueToday
-                                  ? Colors.orange
-                                  : Colors.blue,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          DateFormat('dd.MM.yyyy').format(todo.dueDate!),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: todo.isOverdue
-                                ? Colors.red
-                                : todo.isDueToday
-                                    ? Colors.orange
-                                    : Colors.blue,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Due Date Button
-            IconButton(
-              icon: Icon(
-                todo.dueDate != null
-                    ? Icons.event_available
-                    : Icons.event,
-                size: 20,
-                color: todo.dueDate != null
-                    ? (todo.isOverdue ? Colors.red : Colors.blue)
-                    : Colors.grey,
-              ),
-              onPressed: () => _showDueDatePicker(todo),
-              tooltip: 'Fälligkeitsdatum',
-            ),
-            // Priority Menu
-            PopupMenuButton<TodoPriority>(
-              icon: Icon(
-                Icons.flag,
-                color: todo.priority.color,
-                size: 20,
-              ),
-              tooltip: 'Priorität ändern',
-              onSelected: (priority) {
-                ref.read(todoProvider.notifier).updateTodoPriority(
-                      todo.id,
-                      priority,
-                    );
-              },
-              itemBuilder: (context) => TodoPriority.values.map((priority) {
-                return PopupMenuItem(
-                  value: priority,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.flag,
-                        color: priority.color,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(priority.displayName),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-            // Edit Button
-            IconButton(
-              icon: const Icon(Icons.edit, size: 20),
-              onPressed: () {
-                setState(() {
-                  _editingTodoId = todo.id;
-                  _editController.text = todo.text;
-                });
-              },
-              tooltip: 'Bearbeiten',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showAddTodoDialog(BuildContext context) {
-    final controller = TextEditingController();
-    TodoPriority selectedPriority = TodoPriority.normal;
-    DateTime? selectedDueDate;
-
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Neue Aufgabe'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-              TextField(
-                controller: controller,
-                decoration: const InputDecoration(
-                  hintText: 'Aufgabe eingeben...',
-                  border: OutlineInputBorder(),
-                ),
-                maxLines: 3,
-                autofocus: true,
-                textInputAction: TextInputAction.done,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Text(
-                'Priorität:',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Wrap(
-                spacing: 8,
-                children: TodoPriority.values.map((priority) {
-                  final isSelected = selectedPriority == priority;
-                  final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-                  
-                  // Adjust text color for better readability in dark mode
-                  final textColor = isSelected 
-                      ? Colors.white 
-                      : (isDarkMode && priority == TodoPriority.normal)
-                          ? Colors.black87  // Dark text for yellow in dark mode
-                          : null;  // Use default theme color
-                  
-                  return ChoiceChip(
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.flag,
-                          size: 16,
-                          color: isSelected ? Colors.white : priority.color,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          priority.displayName,
-                          style: TextStyle(color: textColor),
-                        ),
-                      ],
-                    ),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      setState(() {
-                        selectedPriority = priority;
-                      });
-                    },
-                    selectedColor: priority.color,
-                    backgroundColor: priority.color.withOpacity(0.2),
-                    side: BorderSide(color: priority.color),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Text(
-                'Fälligkeitsdatum:',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final date = await showDatePicker(
-                          context: context,
-                          initialDate: selectedDueDate ?? DateTime.now(),
-                          firstDate: DateTime.now(),
-                          lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-                        );
-                        if (date != null) {
-                          setState(() {
-                            selectedDueDate = date;
-                          });
-                        }
-                      },
-                      icon: const Icon(Icons.calendar_today, size: 18),
-                      label: Text(
-                        selectedDueDate != null
-                            ? DateFormat('dd.MM.yyyy').format(selectedDueDate!)
-                            : 'Datum wählen',
-                      ),
-                    ),
-                  ),
-                  if (selectedDueDate != null) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.clear, size: 20),
-                      onPressed: () {
-                        setState(() {
-                          selectedDueDate = null;
-                        });
-                      },
-                      tooltip: 'Datum entfernen',
-                    ),
-                  ],
-                ],
-              ),
-            ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Abbrechen'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (controller.text.trim().isNotEmpty) {
-                  ref.read(todoProvider.notifier).addTodo(
-                        controller.text,
-                        priority: selectedPriority,
-                        dueDate: selectedDueDate,
-                      );
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Aufgabe hinzugefügt'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                }
-              },
-              child: const Text('Hinzufügen'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Show date picker to set or update due date for a todo
-  Future<void> _showDueDatePicker(Todo todo) async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: todo.dueDate ?? DateTime.now(),
-      firstDate: DateTime.now().subtract(const Duration(days: 365)),
-      lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-    );
-    
-    if (date != null) {
-      await ref.read(todoProvider.notifier).updateTodoDueDate(todo.id, date);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Fälligkeitsdatum auf ${DateFormat('dd.MM.yyyy').format(date)} gesetzt'),
-            duration: const Duration(seconds: 2),
-            action: SnackBarAction(
-              label: 'Entfernen',
-              onPressed: () {
-                ref.read(todoProvider.notifier).updateTodoDueDate(todo.id, null);
-              },
-            ),
+    Widget item(Todo todo, int index) => _SwipeTodo(
+          key: ValueKey(todo.id),
+          todo: todo,
+          onToggle: () => _toggle(todo),
+          onDelete: () => _delete(todo),
+          child: _TodoTile(
+            todo: todo,
+            now: now,
+            dragIndex: manual && !todo.completed ? index : null,
+            onToggle: () => _toggle(todo),
+            onTap: () => _edit(todo),
           ),
         );
-      }
-    }
-  }
 
-  void _showFolderDialog(BuildContext context) {
-    final todoState = ref.read(todoProvider);
-    final controller = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ordner verwalten'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controller,
-              decoration: const InputDecoration(
-                labelText: 'Neuer Ordnername',
-                hintText: 'Ordner eingeben...',
-                border: OutlineInputBorder(),
-              ),
-              textInputAction: TextInputAction.done,
+    return ScaffoldMessenger(
+      key: _messenger,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Aufgaben'),
+          actions: [
+            PopupMenuButton<TodoSortOrder>(
+              icon: const Icon(Icons.swap_vert),
+              tooltip: 'Sortieren',
+              onSelected: _notifier.setSortOrder,
+              itemBuilder: (_) => [
+                for (final o in TodoSortOrder.values)
+                  CheckedPopupMenuItem(
+                    value: o,
+                    checked: o == state.sortOrder,
+                    child: Text(o.displayName),
+                  ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            if (todoState.selectedFolder != 'Standard')
-              FilledButton.tonal(
-                onPressed: () {
-                  ref
-                      .read(todoProvider.notifier)
-                      .deleteFolder(todoState.selectedFolder);
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Ordner gelöscht'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-                style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.errorContainer,
-                  foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
+            PopupMenuButton<_Menu>(
+              tooltip: 'Weitere Optionen',
+              onSelected: (m) => switch (m) {
+                _Menu.newFolder => _newFolder(),
+                _Menu.deleteFolder => _deleteFolder(),
+                _Menu.clearCompleted => _clearCompleted(),
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: _Menu.newFolder,
+                  child: ListTile(
+                    leading: Icon(Icons.create_new_folder_outlined),
+                    title: Text('Neuer Ordner'),
+                  ),
                 ),
-                child: const Text('Aktuellen Ordner löschen'),
-              ),
+                if (state.selectedFolder != kDefaultTodoFolder)
+                  PopupMenuItem(
+                    value: _Menu.deleteFolder,
+                    child: ListTile(
+                      leading: const Icon(Icons.folder_delete_outlined),
+                      title: Text('„${state.selectedFolder}“ löschen'),
+                    ),
+                  ),
+                PopupMenuItem(
+                  value: _Menu.clearCompleted,
+                  enabled: done.isNotEmpty,
+                  child: const ListTile(
+                    leading: Icon(Icons.playlist_remove),
+                    title: Text('Erledigte löschen'),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Abbrechen'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                ref.read(todoProvider.notifier).addFolder(controller.text);
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Ordner erstellt'),
-                    duration: Duration(seconds: 2),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _add,
+          icon: const Icon(Icons.add),
+          label: const Text('Aufgabe'),
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: Column(
+              children: [
+                _FolderBar(
+                  folders: state.folders,
+                  selected: state.selectedFolder,
+                  openCounts: openCounts,
+                  onSelect: _notifier.selectFolder,
+                  onAdd: _newFolder,
+                ),
+                Expanded(
+                  child: CustomScrollView(
+                    slivers: [
+                      if (open.isEmpty)
+                        SliverToBoxAdapter(
+                          child: _EmptyState(allDone: done.isNotEmpty),
+                        ),
+                      SliverReorderableList(
+                        itemCount: open.length,
+                        onReorder: (a, b) => _reorder(open, a, b),
+                        proxyDecorator: (child, index, animation) =>
+                            AnimatedBuilder(
+                          animation: animation,
+                          builder: (context, child) => Material(
+                            elevation: lerpDouble(
+                              0,
+                              6,
+                              Curves.easeInOut.transform(animation.value),
+                            )!,
+                            color: scheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(12),
+                            child: child,
+                          ),
+                          child: child,
+                        ),
+                        itemBuilder: (context, i) => item(open[i], i),
+                      ),
+                      if (done.isNotEmpty)
+                        SliverToBoxAdapter(
+                          child: _CompletedHeader(
+                            count: done.length,
+                            expanded: _showCompleted,
+                            onTap: () => setState(
+                              () => _showCompleted = !_showCompleted,
+                            ),
+                          ),
+                        ),
+                      if (_showCompleted)
+                        SliverList.builder(
+                          itemCount: done.length,
+                          itemBuilder: (context, i) => item(done[i], i),
+                        ),
+                      // Platz für den Knopf „Aufgabe“.
+                      const SliverPadding(padding: EdgeInsets.only(bottom: 96)),
+                    ],
                   ),
-                );
-              }
-            },
-            child: const Text('Erstellen'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FolderBar extends StatelessWidget {
+  const _FolderBar({
+    required this.folders,
+    required this.selected,
+    required this.openCounts,
+    required this.onSelect,
+    required this.onAdd,
+  });
+
+  final List<String> folders;
+  final String selected;
+  final Map<String, int> openCounts;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 52,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        children: [
+          for (final f in folders)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(
+                  (openCounts[f] ?? 0) > 0 ? '$f  ${openCounts[f]}' : f,
+                ),
+                selected: f == selected,
+                onSelected: (_) => onSelect(f),
+              ),
+            ),
+          ActionChip(
+            avatar: const Icon(Icons.add, size: 18),
+            label: const Text('Ordner'),
+            tooltip: 'Neuer Ordner',
+            onPressed: onAdd,
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Wischen: nach rechts abhaken, nach links löschen.
+class _SwipeTodo extends StatelessWidget {
+  const _SwipeTodo({
+    super.key,
+    required this.todo,
+    required this.onToggle,
+    required this.onDelete,
+    required this.child,
+  });
+
+  final Todo todo;
+  final VoidCallback onToggle;
+  final VoidCallback onDelete;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget background(
+      AlignmentGeometry alignment,
+      Color color,
+      Color onColor,
+      IconData icon,
+      String label,
+    ) =>
+        Container(
+          color: color,
+          alignment: alignment,
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: onColor),
+              const SizedBox(width: 8),
+              Text(label, style: TextStyle(color: onColor)),
+            ],
+          ),
+        );
+
+    return Dismissible(
+      key: ValueKey('swipe-${todo.id}'),
+      background: background(
+        Alignment.centerLeft,
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+        todo.completed ? Icons.undo : Icons.check,
+        todo.completed ? 'Wieder offen' : 'Erledigt',
+      ),
+      secondaryBackground: background(
+        Alignment.centerRight,
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        Icons.delete_outline,
+        'Löschen',
+      ),
+      onDismissed: (direction) => direction == DismissDirection.startToEnd
+          ? onToggle()
+          : onDelete(),
+      child: child,
+    );
+  }
+}
+
+class _TodoTile extends StatelessWidget {
+  const _TodoTile({
+    required this.todo,
+    required this.now,
+    required this.dragIndex,
+    required this.onToggle,
+    required this.onTap,
+  });
+
+  final Todo todo;
+  final DateTime now;
+
+  /// Index für den Griff zum Verschieben, null = nicht verschiebbar.
+  final int? dragIndex;
+  final VoidCallback onToggle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final overdue = todo.isOverdueAt(now);
+    final dueToday = todo.isDueTodayAt(now);
+
+    final meta = <Widget>[
+      if (!todo.completed &&
+          (todo.priority == TodoPriority.urgent ||
+              todo.priority == TodoPriority.high))
+        _Meta(
+          icon: Icons.flag,
+          color: todo.priority.color,
+          text: todo.priority.displayName,
+        ),
+      if (todo.dueDate != null)
+        _Meta(
+          icon: overdue ? Icons.event_busy : Icons.event,
+          color: overdue
+              ? scheme.error
+              : dueToday
+                  ? scheme.tertiary
+                  : null,
+          text: overdue
+              ? 'Überfällig · ${formatDayLabel(todo.dueDate!, now)}'
+              : formatDayLabel(todo.dueDate!, now),
+        ),
+      if (todo.reminderAt != null && !todo.completed)
+        _Meta(
+          icon: todo.hasPendingReminderAt(now)
+              ? Icons.notifications_active_outlined
+              : Icons.notifications_off_outlined,
+          text: formatDayTimeLabel(todo.reminderAt!, now),
+        ),
+    ];
+
+    return ListTile(
+      contentPadding: EdgeInsets.only(left: 8, right: dragIndex != null ? 0 : 16),
+      leading: Checkbox(
+        value: todo.completed,
+        shape: const CircleBorder(),
+        side: BorderSide(
+          color: todo.completed ? scheme.outline : todo.priority.color,
+          width: 2,
+        ),
+        onChanged: (_) => onToggle(),
+        semanticLabel: todo.completed ? 'Wieder öffnen' : 'Als erledigt markieren',
+      ),
+      title: Text(
+        todo.text,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: todo.completed
+            ? TextStyle(
+                decoration: TextDecoration.lineThrough,
+                color: scheme.onSurfaceVariant,
+              )
+            : null,
+      ),
+      subtitle: meta.isEmpty
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(spacing: 12, runSpacing: 4, children: meta),
+            ),
+      trailing: dragIndex == null
+          ? null
+          : ReorderableDragStartListener(
+              index: dragIndex!,
+              child: const Padding(
+                padding: EdgeInsets.all(12),
+                child: Icon(Icons.drag_indicator, semanticLabel: 'Verschieben'),
+              ),
+            ),
+      onTap: onTap,
+    );
+  }
+}
+
+class _Meta extends StatelessWidget {
+  const _Meta({required this.icon, required this.text, this.color});
+
+  final IconData icon;
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = color ?? theme.colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: c),
+        const SizedBox(width: 4),
+        Text(text, style: theme.textTheme.bodySmall?.copyWith(color: c)),
+      ],
+    );
+  }
+}
+
+class _CompletedHeader extends StatelessWidget {
+  const _CompletedHeader({
+    required this.count,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final int count;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
+        child: Row(
+          children: [
+            Text(
+              'Erledigt ($count)',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const Spacer(),
+            AnimatedRotation(
+              turns: expanded ? 0.5 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: Icon(
+                Icons.expand_more,
+                color: theme.colorScheme.onSurfaceVariant,
+                semanticLabel: expanded ? 'Zuklappen' : 'Aufklappen',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.allDone});
+
+  final bool allDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
+      child: Column(
+        children: [
+          Icon(
+            allDone ? Icons.task_alt : Icons.checklist,
+            size: 56,
+            color: scheme.primary.withValues(alpha: 0.7),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            allDone ? 'Alles erledigt' : 'Noch keine Aufgaben',
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Tippe auf „Aufgabe“, um eine neue anzulegen.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FolderNameDialog extends StatefulWidget {
+  const _FolderNameDialog({required this.existing});
+
+  final List<String> existing;
+
+  @override
+  State<_FolderNameDialog> createState() => _FolderNameDialogState();
+}
+
+class _FolderNameDialogState extends State<_FolderNameDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final error = validateFolderName(_controller.text, widget.existing);
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    Navigator.pop(context, _controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Neuer Ordner'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: kMaxFolderNameLength,
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
+        decoration: InputDecoration(labelText: 'Name', errorText: _error),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Anlegen')),
+      ],
     );
   }
 }

@@ -1,8 +1,7 @@
 /// BBZCloud Mobile - Database Service
-/// 
+///
 /// SQLite database management
-/// 
-/// @version 0.1.0
+library;
 
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart' hide DatabaseException;
@@ -122,26 +121,36 @@ class DatabaseService {
       final db = await database;
       
       return await db.transaction((txn) async {
-        // Check if user exists
-        final existing = await txn.query(
-          'user_profile',
-          where: 'email = ?',
-          whereArgs: [user.email],
-        );
+        // Bekannte ID: diesen Datensatz ändern (auch wenn sich die E-Mail
+        // geändert hat – sonst gingen eigene Apps verloren). Sonst nach
+        // E-Mail suchen.
+        final existing = user.id != null
+            ? await txn.query(
+                'user_profile',
+                where: 'id = ?',
+                whereArgs: [user.id],
+              )
+            : await txn.query(
+                'user_profile',
+                where: 'email = ?',
+                whereArgs: [user.email],
+              );
 
         if (existing.isNotEmpty) {
-          // Update existing user
+          final id = existing.first['id'] as int;
           await txn.update(
             'user_profile',
             {
               ...user.toMap(),
+              'id': id,
+              'created_at': existing.first['created_at'],
               'updated_at': DateTime.now().toIso8601String(),
             },
-            where: 'email = ?',
-            whereArgs: [user.email],
+            where: 'id = ?',
+            whereArgs: [id],
           );
-          logger.info('User updated: ${user.email}');
-          return existing.first['id'] as int;
+          logger.info('Profil aktualisiert (ID: $id)');
+          return id;
         } else {
           // Insert new user
           final id = await txn.insert('user_profile', {
@@ -149,12 +158,12 @@ class DatabaseService {
             'created_at': DateTime.now().toIso8601String(),
             'updated_at': DateTime.now().toIso8601String(),
           });
-          logger.info('User created: ${user.email} (ID: $id)');
+          logger.info('Profil angelegt (ID: $id)');
           return id;
         }
       });
     } catch (e, stackTrace) {
-      logger.error('Error saving user: ${user.email}', e, stackTrace);
+      logger.error('Profil konnte nicht gespeichert werden', e, stackTrace);
       throw DatabaseException.transaction('Failed to save user: $e');
     }
   }
@@ -175,9 +184,10 @@ class DatabaseService {
   /// Get current user (should only be one)
   Future<User?> getCurrentUser() async {
     final db = await database;
+    // Zuletzt gespeichertes Profil (normalerweise gibt es nur eines).
     final results = await db.query(
       'user_profile',
-      orderBy: 'created_at DESC',
+      orderBy: 'updated_at DESC, id DESC',
       limit: 1,
     );
 
@@ -439,6 +449,9 @@ class DatabaseService {
 
   /// Delete database (for testing or reset)
   Future<void> deleteDatabase() async {
+    final open = _database;
+    _database = null;
+    if (open != null && open.isOpen) await open.close();
     final databasePath = await getDatabasesPath();
     final path = join(databasePath, AppConfig.databaseName);
     await databaseFactory.deleteDatabase(path);

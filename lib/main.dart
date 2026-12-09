@@ -1,8 +1,7 @@
-/// BBZCloud Mobile - Main Entry Point
-///
-/// @version 0.1.0
+/// BBZ Cloud Mobile - Einstieg
+library;
 
-import 'package:firebase_core/firebase_core.dart';
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -11,11 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bbzcloud_mobil/core/constants/app_strings.dart';
 import 'package:bbzcloud_mobil/core/theme/app_theme.dart';
 import 'package:bbzcloud_mobil/core/utils/global_keys.dart';
+import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/data/services/database_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
-import 'package:bbzcloud_mobil/presentation/screens/chat_home_screen.dart';
-import 'package:bbzcloud_mobil/presentation/screens/welcome_screen.dart';
-import 'package:bbzcloud_mobil/services/push_service.dart';
+import 'package:bbzcloud_mobil/presentation/screens/home_shell.dart';
+import 'package:bbzcloud_mobil/presentation/screens/onboarding_screen.dart';
+import 'package:bbzcloud_mobil/services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,21 +44,16 @@ void main() async {
     debugPrint('❌ Database initialization error: $e');
   }
 
-  // Firebase – swallows initialization errors so the app still boots
-  // when google-services.json is missing (e.g. on web/desktop dev).
-  try {
-    await Firebase.initializeApp();
-  } catch (e) {
-    debugPrint('Firebase init failed (continuing without push): $e');
-  }
+  // Zugangsdaten aus 1.x auf das neue Format umstellen (einmalig).
+  await CredentialService.instance.migrate();
 
-  // Shared ProviderContainer so PushService can push state into the same
-  // Riverpod scope the UI watches.
+  // Gemeinsamer ProviderContainer: Ein Tipp auf eine Erinnerung wählt
+  // darüber den Bereich „Aufgaben“.
   final container = ProviderContainer();
   try {
-    await PushService.instance.init(container);
+    await NotificationService.instance.init(container);
   } catch (e) {
-    debugPrint('PushService init failed: $e');
+    debugPrint('NotificationService init failed: $e');
   }
 
   runApp(
@@ -76,7 +71,30 @@ class BBZCloudApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(settingsProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final useDynamic = ref.watch(useDynamicColorProvider);
 
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        final system =
+            useDynamic && lightDynamic != null && darkDynamic != null;
+        return _app(
+          ref,
+          settingsAsync: settingsAsync,
+          themeMode: themeMode,
+          light: AppTheme.light(system ? lightDynamic.harmonized() : null),
+          dark: AppTheme.dark(system ? darkDynamic.harmonized() : null),
+        );
+      },
+    );
+  }
+
+  Widget _app(
+    WidgetRef ref, {
+    required AsyncValue<SettingsState> settingsAsync,
+    required ThemeMode themeMode,
+    required ThemeData light,
+    required ThemeData dark,
+  }) {
     return MaterialApp(
       title: AppStrings.appTitle,
       debugShowCheckedModeBanner: false,
@@ -84,6 +102,9 @@ class BBZCloudApp extends ConsumerWidget {
       // (z.B. ChatBridge.openExternal fuer OnlyOffice-URLs) eine
       // Route pushen koennen.
       navigatorKey: rootNavigatorKey,
+      // Für Meldungen, die eine Seite überleben (z. B. ein Download, der
+      // fertig wird, nachdem die App-Seite geschlossen wurde).
+      scaffoldMessengerKey: rootScaffoldMessengerKey,
 
       // Localization
       locale: const Locale('de', 'DE'),
@@ -98,15 +119,17 @@ class BBZCloudApp extends ConsumerWidget {
       ],
 
       // Theme
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: light,
+      darkTheme: dark,
       themeMode: themeMode,
+      builder: (context, child) =>
+          _SystemBars(child: child ?? const SizedBox.shrink()),
 
       // Home - Show loading, welcome or home screen
       home: settingsAsync.when(
         data: (settings) => settings.isFirstLaunch
-            ? const WelcomeScreen()
-            : const ChatHomeScreen(),
+            ? const OnboardingScreen()
+            : const HomeShell(),
         loading: () => const Scaffold(
           body: Center(
             child: CircularProgressIndicator(),
@@ -130,6 +153,32 @@ class BBZCloudApp extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Symbole in Status- und Navigationsleiste passend zum Design. Seiten mit
+/// AppBar setzen das selbst; der Chat hat keine und zeichnet bis unter die
+/// Statusleiste. Ohne das blieben die Symbole im dunklen Design dunkel.
+class _SystemBars extends StatelessWidget {
+  const _SystemBars({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final icons = dark ? Brightness.light : Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: icons,
+        statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness: icons,
+      ),
+      child: child,
     );
   }
 }

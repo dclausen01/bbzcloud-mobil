@@ -1,15 +1,13 @@
-/// BBZCloud Mobile - Application Configuration
-/// 
-/// This file contains all the configuration constants for the mobile application.
-/// Adapted from the Ionic version for Flutter.
-/// 
-/// @version 0.1.0
+/// BBZ Cloud Mobile - Konfiguration
+///
+/// Die Versionsnummer steht nur in `pubspec.yaml` und wird zur Laufzeit
+/// über `appInfoProvider` gelesen.
+library;
 
 class AppConfig {
   AppConfig._();
 
-  static const String appName = 'BBZCloud Mobile';
-  static const String appVersion = '0.1.0';
+  static const String appName = 'BBZ Cloud';
   static const String storagePrefix = 'bbzcloud_';
   static const String databaseName = 'bbzcloud.db';
   static const int databaseVersion = 1;
@@ -34,6 +32,12 @@ class AppConfig {
   static const String chatBridgeQuery = '?bridge=mobile';
   static const String chatUrl = '$chatBaseUrl/$chatBridgeQuery';
   static const String chatAppId = 'bbz_chat';
+
+  // Benachrichtigungen zu Chat-Nachrichten kommen über die schul.cloud-App.
+  static const String schulCloudPlayStoreUrl =
+      'https://play.google.com/store/apps/details?id=de.heinekingmedia.schulcloud';
+  static const String schulCloudAppStoreUrl =
+      'https://apps.apple.com/de/app/schul-cloud/id1341574697';
 }
 
 /// User Roles
@@ -52,6 +56,15 @@ enum UserRole {
       (role) => role.value == value,
       orElse: () => UserRole.student,
     );
+  }
+
+  /// Wie in der Desktop-App: Lehrkräfte haben eine Adresse
+  /// `@bbz-rd-eck.de`, alle anderen (z. B. `@sus.bbz-rd-eck.de`) sind
+  /// Schüler:innen.
+  static UserRole forEmail(String email) {
+    return email.trim().toLowerCase().endsWith('@bbz-rd-eck.de')
+        ? UserRole.teacher
+        : UserRole.student;
   }
 }
 

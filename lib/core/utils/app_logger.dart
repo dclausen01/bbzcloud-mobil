@@ -4,6 +4,7 @@
 /// Behält zusätzlich einen In-Memory-Ringbuffer mit den letzten 500
 /// Einträgen, damit Logs auch ohne USB/adb über den In-App
 /// Log-Viewer angeschaut werden können.
+library;
 
 import 'dart:collection';
 
@@ -53,7 +54,7 @@ class AppLogger {
         lineLength: 120,
         colors: true,
         printEmojis: true,
-        printTime: true,
+        dateTimeFormat: DateTimeFormat.onlyTimeAndSinceStart,
       ),
       output: _CustomOutput(),
     );

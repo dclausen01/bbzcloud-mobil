@@ -1,15 +1,16 @@
-/// BBZCloud Mobile - Apps Provider
-/// 
-/// State management for navigation and custom apps
-/// 
-/// @version 0.1.0
+/// BBZ Cloud Mobile - Apps
+///
+/// Eingebaute Apps aus [AppCatalog], eigene Apps aus der Datenbank sowie
+/// Sichtbarkeit und Reihenfolge (SharedPreferences).
+library;
 
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:bbzcloud_mobil/core/constants/navigation_apps.dart';
+import 'package:bbzcloud_mobil/core/constants/app_catalog.dart';
 import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
 import 'package:bbzcloud_mobil/data/models/custom_app.dart';
+import 'package:bbzcloud_mobil/data/models/launcher_app.dart';
 import 'package:bbzcloud_mobil/data/models/user.dart';
 import 'package:bbzcloud_mobil/data/services/database_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
@@ -44,8 +45,8 @@ class AppSettings {
     };
   }
 
-  bool isVisible(String appId) => visibility[appId] ?? true;
-  int getOrder(String appId) => order[appId] ?? 999;
+  bool isVisible(String appId, {bool fallback = true}) =>
+      visibility[appId] ?? fallback;
 }
 
 /// App settings provider
@@ -83,10 +84,10 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     }
   }
 
-  /// Toggle app visibility
-  Future<void> toggleVisibility(String appId) async {
+  /// Sichtbarkeit einer App setzen.
+  Future<void> setVisible(String appId, bool visible) async {
     final newVisibility = Map<String, bool>.from(state.visibility);
-    newVisibility[appId] = !(state.visibility[appId] ?? true);
+    newVisibility[appId] = visible;
     
     state = AppSettings(
       visibility: newVisibility,
@@ -94,7 +95,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     );
     
     await _saveSettings();
-    logger.info('Toggled visibility for $appId: ${newVisibility[appId]}');
+    logger.info('Sichtbarkeit $appId: $visible');
   }
 
   /// Reorder apps
@@ -252,76 +253,50 @@ class CustomAppsNotifier extends StateNotifier<AsyncValue<List<CustomApp>>> {
   }
 }
 
-/// Navigation apps filtered by user role
-final filteredNavigationAppsProvider = Provider<List<AppItem>>((ref) {
-  final userState = ref.watch(userProvider);
-  
-  return userState.maybeWhen(
-    data: (user) {
-      if (user == null) {
-        return [];
-      }
-      
-      final allApps = NavigationApps.getAppsForRole(user.role.value);
-      return allApps.values.toList();
-    },
-    orElse: () => [],
-  );
+/// Eingebaute Apps, die zur Rolle der angemeldeten Person passen.
+final roleAppsProvider = Provider<List<AppDefinition>>((ref) {
+  final user = ref.watch(userProvider).valueOrNull;
+  if (user == null) return const [];
+  return AppCatalog.forRole(user.role);
 });
 
-/// All apps (navigation + custom) combined and sorted
-final allAppsProvider = Provider<List<dynamic>>((ref) {
-  final navigationApps = ref.watch(filteredNavigationAppsProvider);
-  final customAppsState = ref.watch(customAppsProvider);
+/// Alle Apps (eingebaut + eigene) in der eingestellten Reihenfolge.
+final allAppsProvider = Provider<List<LauncherApp>>((ref) {
+  final builtIn = ref.watch(roleAppsProvider);
+  final customApps =
+      ref.watch(customAppsProvider).valueOrNull ?? const <CustomApp>[];
   final settings = ref.watch(appSettingsProvider);
-  
-  final customApps = customAppsState.maybeWhen(
-    data: (apps) => apps,
-    orElse: () => <CustomApp>[],
-  );
-  
-  // Combine all apps
-  final allApps = <dynamic>[...navigationApps, ...customApps];
-  
-  // Sort by order (use orderIndex as default if no user-defined order)
-  allApps.sort((a, b) {
-    final aId = a is AppItem ? a.id : (a as CustomApp).id;
-    final bId = b is AppItem ? b.id : (b as CustomApp).id;
-    
-    // Get user-defined order, or fall back to app's orderIndex
-    final aOrder = settings.order.containsKey(aId) 
-        ? settings.getOrder(aId)
-        : (a is AppItem ? a.orderIndex : 999);
-    final bOrder = settings.order.containsKey(bId)
-        ? settings.getOrder(bId)
-        : (b is AppItem ? b.orderIndex : 999);
-    
-    if (aOrder != bOrder) {
-      return aOrder.compareTo(bOrder);
-    }
-    
-    // If same order, sort by title
-    final aTitle = a is AppItem ? a.title : (a as CustomApp).title;
-    final bTitle = b is AppItem ? b.title : (b as CustomApp).title;
-    return aTitle.compareTo(bTitle);
-  });
-  
-  return allApps;
+
+  final apps = <LauncherApp>[
+    for (final d in builtIn) LauncherApp.builtIn(d),
+    for (final c in customApps) LauncherApp.custom(c),
+  ];
+
+  // Ohne eigene Reihenfolge: Katalog-Reihenfolge, eigene Apps dahinter.
+  final defaultOrder = <String, int>{
+    for (var i = 0; i < apps.length; i++) apps[i].id: i,
+  };
+  int orderOf(LauncherApp a) =>
+      settings.order[a.id] ?? (1000 + defaultOrder[a.id]!);
+
+  apps.sort((a, b) => orderOf(a).compareTo(orderOf(b)));
+  return apps;
 });
 
-/// Visible apps only (for normal mode)
-final visibleAppsProvider = Provider<List<dynamic>>((ref) {
-  final allApps = ref.watch(allAppsProvider);
+/// Nur die sichtbaren Apps.
+final visibleAppsProvider = Provider<List<LauncherApp>>((ref) {
   final settings = ref.watch(appSettingsProvider);
-  
-  return allApps.where((app) {
-    final appId = app is AppItem ? app.id : (app as CustomApp).id;
-    return settings.isVisible(appId);
-  }).toList();
+  return ref
+      .watch(allAppsProvider)
+      .where((a) => settings.isVisible(a.id, fallback: a.visibleByDefault))
+      .toList(growable: false);
 });
 
-/// Count of available apps
-final appsCountProvider = Provider<int>((ref) {
-  final apps = ref.watch(visibleAppsProvider);
-  return apps.length;
+/// Eine App nach ID (eingebaut oder eigene), unabhängig von der Sichtbarkeit.
+final launcherAppByIdProvider =
+    Provider.family<LauncherApp?, String>((ref, id) {
+  for (final a in ref.watch(allAppsProvider)) {
+    if (a.id == id) return a;
+  }
+  return null;
 });

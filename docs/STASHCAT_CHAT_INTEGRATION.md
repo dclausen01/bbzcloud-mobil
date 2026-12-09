@@ -52,7 +52,7 @@ export const bridge = {
   ready: (info: { user?: string; locale?: string }) => call('bridgeReady', info),
   unread: (n: number) => call('unread', n),
   notify: (n: { title: string; body: string; deeplink?: string }) =>
-    call('notify', n),
+    call('notify', n),                               // ab App 2.0.0 ignoriert
   openExternal: (url: string) => call('openExternal', url),
   pickFiles: () => call<string[]>('pickFiles'),     // optional, Phase 4
   logout: () => call('logout'),
@@ -102,6 +102,13 @@ Damit der Nutzer in der Mobile-App nur einmal Email/Passwort eingibt:
   * Invalidiert den `mobileToken`.
 
 ## 4. Push-Backend (FCM + APNs via FCM HTTP v1)
+
+> **Nicht mehr genutzt seit App-Version 2.0.0.** Die App registriert keine
+> Push-Tokens mehr und enthält kein Firebase. Benachrichtigungen zu neuen
+> Nachrichten kommen über die schul.cloud-App. Auf dem Chat-Server kann
+> `PUSH_ENABLED=false` gesetzt werden. Ebenso wertet die App `notify` aus
+> der Brücke (§2) nicht mehr aus. Der Abschnitt bleibt als Dokumentation
+> des Servers stehen.
 
 Neues Modul `server/push/` mit drei Bausteinen:
 

@@ -1,10 +1,10 @@
 /// BBZCloud Mobile - User Provider
-/// 
+///
 /// State management for current user
-/// 
-/// @version 0.1.0
+library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:bbzcloud_mobil/core/constants/app_config.dart';
 import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
 import 'package:bbzcloud_mobil/data/models/user.dart';
 import 'package:bbzcloud_mobil/data/services/database_service.dart';
@@ -19,6 +19,9 @@ class UserNotifier extends StateNotifier<AsyncValue<User?>> {
     _loadUser();
   }
 
+  /// Mit festem Nutzer, ohne aus der Datenbank zu laden (Tests).
+  UserNotifier.withUser(User? user) : super(AsyncValue.data(user));
+
   final _database = DatabaseService.instance;
 
   /// Load current user from database
@@ -27,7 +30,16 @@ class UserNotifier extends StateNotifier<AsyncValue<User?>> {
     state = const AsyncValue.loading();
 
     try {
-      final user = await _database.getCurrentUser();
+      var user = await _database.getCurrentUser();
+      // Die Rolle folgt immer der E-Mail-Adresse (wie in der Desktop-App).
+      // Ältere Versionen ließen sie frei wählen.
+      if (user != null) {
+        final role = UserRole.forEmail(user.email);
+        if (role != user.role) {
+          user = user.copyWith(role: role, updatedAt: DateTime.now());
+          await _database.saveUser(user);
+        }
+      }
       if (!mounted) return;
       state = AsyncValue.data(user);
     } catch (error, stackTrace) {
@@ -41,7 +53,9 @@ class UserNotifier extends StateNotifier<AsyncValue<User?>> {
     if (!mounted) return;
     state = const AsyncValue.loading();
     try {
-      await _database.saveUser(user);
+      await _database.saveUser(
+        user.copyWith(role: UserRole.forEmail(user.email)),
+      );
       // Reload from database to ensure consistency
       await _loadUser();
       logger.info('User saved and reloaded successfully');

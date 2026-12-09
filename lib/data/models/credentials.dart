@@ -1,82 +1,118 @@
-/// BBZCloud Mobile - Credentials Model
+/// BBZ Cloud Mobile - Zugangsdaten
 ///
-/// @version 0.1.0
+/// Für die Zusatz-Passwörter gilt: `null` heißt "wie das Hauptpasswort".
+/// So veraltet keine Kopie, wenn sich das Hauptpasswort ändert.
+library;
 
 class Credentials {
-  final String? email;
-  final String? password;
-  final String? securityPassword;
-  final String? bbbPassword;
-  final String? webuntisEmail;
-  final String? webuntisPassword;
-
   const Credentials({
     this.email,
     this.password,
     this.securityPassword,
     this.bbbPassword,
-    this.webuntisEmail,
+    this.webuntisUsername,
     this.webuntisPassword,
+    this.schulportalUsername,
+    this.schulportalPassword,
   });
 
-  /// Check if basic credentials (email) are set
-  bool get hasBasicCredentials => email != null && email!.isNotEmpty;
+  /// Schul-E-Mail (Moodle, Nextcloud, Outlook/ADFS, BBB, Intranet, Chat).
+  final String? email;
 
-  /// Check if all main credentials are set
-  bool get hasAllCredentials =>
-      hasBasicCredentials &&
-      password != null &&
-      password!.isNotEmpty;
+  /// Hauptpasswort.
+  final String? password;
 
-  /// Copy with method for immutability
+  /// Verschlüsselungskennwort des Chats. `null` = Hauptpasswort.
+  final String? securityPassword;
+
+  /// BigBlueButton. `null` = Hauptpasswort.
+  final String? bbbPassword;
+
+  /// WebUntis-Benutzername (Lehrkräfte: Kürzel). Ohne Benutzernamen keine
+  /// automatische Anmeldung bei WebUntis und in der NotenApp.
+  final String? webuntisUsername;
+
+  /// WebUntis. `null` = Hauptpasswort.
+  final String? webuntisPassword;
+
+  /// Schulportal SH (eigene Zugangsdaten). Ohne Benutzernamen keine
+  /// automatische Anmeldung.
+  final String? schulportalUsername;
+
+  /// Schulportal SH. `null` = Hauptpasswort.
+  final String? schulportalPassword;
+
+  bool get hasBasicCredentials => _has(email);
+  bool get hasAllCredentials => _has(email) && _has(password);
+
+  String? get effectiveSecurityPassword => _or(securityPassword, password);
+  String? get effectiveBbbPassword => _or(bbbPassword, password);
+  String? get effectiveWebuntisPassword => _or(webuntisPassword, password);
+  String? get effectiveSchulportalPassword =>
+      _or(schulportalPassword, password);
+
+  bool get hasWebuntisLogin =>
+      _has(webuntisUsername) && _has(effectiveWebuntisPassword);
+  bool get hasSchulportalLogin =>
+      _has(schulportalUsername) && _has(effectiveSchulportalPassword);
+
+  static bool _has(String? v) => v != null && v.isNotEmpty;
+  static String? _or(String? own, String? main) => _has(own) ? own : main;
+
+  /// Kopie mit geänderten Werten. Zum Leeren eines Feldes ein neues
+  /// [Credentials]-Objekt bauen.
   Credentials copyWith({
     String? email,
     String? password,
     String? securityPassword,
     String? bbbPassword,
-    String? webuntisEmail,
+    String? webuntisUsername,
     String? webuntisPassword,
+    String? schulportalUsername,
+    String? schulportalPassword,
   }) {
     return Credentials(
       email: email ?? this.email,
       password: password ?? this.password,
       securityPassword: securityPassword ?? this.securityPassword,
       bbbPassword: bbbPassword ?? this.bbbPassword,
-      webuntisEmail: webuntisEmail ?? this.webuntisEmail,
+      webuntisUsername: webuntisUsername ?? this.webuntisUsername,
       webuntisPassword: webuntisPassword ?? this.webuntisPassword,
+      schulportalUsername: schulportalUsername ?? this.schulportalUsername,
+      schulportalPassword: schulportalPassword ?? this.schulportalPassword,
     );
   }
 
-  /// Create empty credentials
-  factory Credentials.empty() {
-    return const Credentials();
-  }
+  factory Credentials.empty() => const Credentials();
 
   @override
-  String toString() {
-    return 'Credentials(email: ${email != null ? '***' : 'null'}, hasPassword: ${password != null})';
-  }
+  String toString() =>
+      'Credentials(email: ${_has(email) ? '***' : '-'}, '
+      'password: ${_has(password) ? '***' : '-'})';
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-
     return other is Credentials &&
         other.email == email &&
         other.password == password &&
         other.securityPassword == securityPassword &&
         other.bbbPassword == bbbPassword &&
-        other.webuntisEmail == webuntisEmail &&
-        other.webuntisPassword == webuntisPassword;
+        other.webuntisUsername == webuntisUsername &&
+        other.webuntisPassword == webuntisPassword &&
+        other.schulportalUsername == schulportalUsername &&
+        other.schulportalPassword == schulportalPassword;
   }
 
   @override
-  int get hashCode {
-    return email.hashCode ^
-        password.hashCode ^
-        securityPassword.hashCode ^
-        bbbPassword.hashCode ^
-        webuntisEmail.hashCode ^
-        webuntisPassword.hashCode;
-  }
+  int get hashCode => Object.hash(
+    email,
+    password,
+    securityPassword,
+    bbbPassword,
+    webuntisUsername,
+    webuntisPassword,
+    schulportalUsername,
+    schulportalPassword,
+  );
 }

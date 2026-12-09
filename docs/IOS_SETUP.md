@@ -1,339 +1,188 @@
-# iOS Setup & Deployment Guide
+# iOS: Einrichtung und Veröffentlichung
 
-Diese Anleitung beschreibt die Schritte zur Vorbereitung und Veröffentlichung der BBZCloud Mobile App im Apple App Store.
+Diese Anleitung beschreibt, wie die BBZ Cloud App in den Apple App Store kommt.
+Wie bei Android übernimmt GitHub Actions den Build und den Upload.
+Stand: Version 2.0.0.
 
-## 📋 Voraussetzungen
+## Was im Projekt schon eingerichtet ist
 
-### Apple Developer Account
-- **Apple Developer Program Mitgliedschaft** erforderlich (99 USD/Jahr)
-- Registrierung unter: https://developer.apple.com/programs/
-- Nach Registrierung ca. 24-48h Bearbeitungszeit
+| Bereich | Stand |
+| --- | --- |
+| Bundle-ID | `com.bbzcloud.bbzcloudMobil` |
+| Name auf dem Homescreen | „BBZ Cloud“ (`CFBundleDisplayName`) |
+| Mindestversion | iOS 13.0 (Xcode-Projekt und `Podfile`) |
+| Geräte | iPhone und iPad, Hoch- und Querformat |
+| Version und Build | kommen aus `pubspec.yaml` (`2.0.0+50` → Version 2.0.0, Build 50) |
+| Benachrichtigungen | nur lokale Erinnerungen für Aufgaben, kein Push, kein Firebase |
+| Netzwerk | nur https, keine Ausnahme für App Transport Security |
+| Verschlüsselung | `ITSAppUsesNonExemptEncryption = false`: die App nutzt nur die Verschlüsselung des Systems (https, Schlüsselbund) |
+| Berechtigungstexte | Kamera, Mikrofon, Fotos, lokales Netzwerk – in „du“-Form |
+| CI | `.github/workflows/build-ios.yml` und `ios/fastlane/Fastfile` |
 
-### Lokale Entwicklungsumgebung
-- ✅ macOS mit Xcode installiert
-- ✅ Flutter SDK installiert
-- ✅ CocoaPods installiert (`sudo gem install cocoapods`)
+Benachrichtigungen zu Chat-Nachrichten kommen über die schul.cloud-App. Die
+Seite „Mehr“ verlinkt sie.
 
-## ✅ Bereits durchgeführte Anpassungen
+## Automatischer Build in GitHub Actions
 
-Die folgenden iOS-spezifischen Anpassungen wurden bereits vorgenommen:
+Der Workflow **Build iOS** läuft auf einem macOS-Runner:
 
-### 1. Info.plist Konfiguration ✅
-Die `ios/Runner/Info.plist` wurde erweitert mit:
+| Anlass | Was passiert |
+| --- | --- |
+| Pull Request nach `main` | Build ohne Signatur – prüft nur, dass iOS baut |
+| Push auf `main` | Build, Signatur, Upload zu **TestFlight** |
+| Von Hand („Run workflow“) | wie Push auf `main` |
 
-- **NSCameraUsageDescription** - Kamera für Datei-Uploads
-- **NSPhotoLibraryUsageDescription** - Fotos für Datei-Uploads
-- **NSPhotoLibraryAddUsageDescription** - Speichern von Downloads in Fotos
-- **NSMicrophoneUsageDescription** - Mikrofon für BBB-Videokonferenzen
-- **NSLocalNetworkUsageDescription** - Lokale Netzwerk-Zugriffe
-- **NSAppTransportSecurity** - HTTP-Verbindungen erlauben (für BBZ-Dienste)
-- **LSApplicationQueriesSchemes** - URL Schemes für schulcloud und untis
+Ohne Secrets bleibt es beim Build ohne Signatur. Der Lauf ist trotzdem grün
+und zeigt einen Hinweis. Hat TestFlight die Build-Nummer schon, wird nichts
+hochgeladen. Für einen neuen Upload also `+N` in `pubspec.yaml` erhöhen, wie bei
+Android.
 
-### 2. Projekt-Konfiguration ✅
-- Bundle Identifier: `com.bbzcloud.bbzcloudMobil`
-- iOS Deployment Target: iOS 13.0+
-- Unterstützte Orientierungen: Portrait, Landscape (iPhone & iPad)
+### Einmalig: Secrets anlegen
 
-## 🔧 Noch erforderliche Schritte
+GitHub → Repository → Settings → Secrets and variables → Actions → „New
+repository secret“:
 
-### Schritt 1: Apple Developer Account einrichten
+| Secret | Inhalt | Woher |
+| --- | --- | --- |
+| `APPLE_TEAM_ID` | Team-ID, 10 Zeichen | developer.apple.com → Account → Membership details |
+| `ASC_KEY_ID` | Key-ID des API-Schlüssels | siehe Schritt 1 |
+| `ASC_ISSUER_ID` | Issuer-ID (UUID) | siehe Schritt 1 |
+| `ASC_KEY_P8_BASE64` | `.p8`-Datei, base64-kodiert | siehe Schritt 1 |
+| `IOS_DIST_CERT_P12_BASE64` | Distributionszertifikat als `.p12`, base64-kodiert | siehe Schritt 2 |
+| `IOS_DIST_CERT_PASSWORD` | Passwort der `.p12`-Datei | siehe Schritt 2 |
 
-1. **Apple Developer Program beitreten**
-   - Gehe zu https://developer.apple.com/programs/
-   - Melde dich mit deiner Apple ID an
-   - Zahle die jährliche Gebühr (99 USD)
-   - Warte auf Bestätigung (24-48h)
+**Schritt 1 – API-Schlüssel für App Store Connect** (braucht die Rolle Admin
+oder Kontoinhaber):
 
-2. **Team ID notieren**
-   - Nach Aktivierung in Apple Developer Portal
-   - Unter "Membership" findest du deine Team ID
-   - Diese wird später für Code Signing benötigt
+1. <https://appstoreconnect.apple.com> → Benutzer und Zugriff → Integrationen →
+   App Store Connect API → Teamschlüssel → „+“.
+2. Name z. B. „GitHub Actions BBZ Cloud“, Zugriff **App Manager**. Falls später
+   das Anlegen des Profils scheitert, Zugriff **Admin** wählen.
+3. Key-ID und Issuer-ID (steht über der Tabelle) notieren, `.p8`-Datei
+   herunterladen. Das geht nur einmal.
+4. Auf dem Mac kodieren und in die Zwischenablage kopieren:
 
-### Schritt 2: Certificates & Provisioning Profile erstellen
-
-#### Option A: Automatisch (empfohlen für Anfänger)
-
-1. Xcode öffnen:
    ```bash
-   open ios/Runner.xcworkspace
+   base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy
    ```
 
-2. In Xcode:
-   - Wähle das Runner-Target
-   - Gehe zu "Signing & Capabilities"
-   - Aktiviere "Automatically manage signing"
-   - Wähle dein Team aus dem Dropdown
-   - Xcode erstellt automatisch alle benötigten Certificates
+**Schritt 2 – Distributionszertifikat als `.p12`:**
 
-#### Option B: Manuell (für fortgeschrittene Nutzer)
+Das Zertifikat besteht aus dem Zertifikat bei Apple und einem privaten
+Schlüssel auf dem Mac, der es erstellt hat.
 
-1. **Development Certificate erstellen**
-   ```bash
-   # Mit fastlane match (empfohlen)
-   cd ios
-   bundle install
-   bundle exec fastlane match development
-   ```
+- **Gibt es schon eins** (z. B. bei deiner Kollegin): Auf ihrem Mac in der
+  Schlüsselbundverwaltung unter „Meine Zertifikate“ „Apple Distribution: …“
+  (bei älteren „iPhone Distribution: …“) samt Schlüssel als `.p12`
+  exportieren und dabei ein Passwort vergeben.
+- **Oder ein neues anlegen** (Rolle Admin): Xcode → Settings → Accounts →
+  Team wählen → „Manage Certificates…“ → „+“ → **Apple Distribution**.
+  Danach wie oben aus der Schlüsselbundverwaltung exportieren.
 
-2. **Distribution Certificate erstellen**
-   ```bash
-   bundle exec fastlane match appstore
-   ```
-
-### Schritt 3: App Store Connect einrichten
-
-1. **App registrieren**
-   - Gehe zu https://appstoreconnect.apple.com
-   - Klicke auf "Meine Apps" → "+" → "Neue App"
-   - Wähle iOS als Plattform
-   - Gib folgende Informationen ein:
-     * **Name**: BBZ Cloud
-     * **Primäre Sprache**: Deutsch
-     * **Bundle ID**: com.bbzcloud.bbzcloudMobil
-     * **SKU**: bbzcloud-mobil-001 (oder eigene ID)
-
-2. **App-Informationen ausfüllen**
-   - **Kategorie**: Bildung (Education)
-   - **Unterkategorie**: Schulbildung
-   - **Altersfreigabe**: 4+
-
-3. **Privacy Policy hinzufügen**
-   - URL zur Privacy Policy: (siehe `docs/privacy_policy.html`)
-   - Hosting notwendig (z.B. GitHub Pages)
-
-### Schritt 4: App Screenshots erstellen
-
-iOS benötigt Screenshots in verschiedenen Größen:
-
-#### Erforderliche Formate
-- **6.7" Display (iPhone 14 Pro Max)**: 1290 x 2796 px
-- **6.5" Display (iPhone 11 Pro Max)**: 1242 x 2688 px
-- **5.5" Display (iPhone 8 Plus)**: 1242 x 2208 px
-
-Optional für iPad:
-- **12.9" iPad Pro**: 2048 x 2732 px
-- **11" iPad Pro**: 1668 x 2388 px
-
-#### Screenshots vorbereiten
-
-1. **Mit iOS Simulator erstellen**:
-   ```bash
-   # Simulator starten
-   flutter run -d "iPhone 15 Pro Max"
-   
-   # Screenshots in Simulator: Cmd + S
-   # Gespeichert in: ~/Desktop/
-   ```
-
-2. **Oder mit Device Farm Tool**:
-   - Fastlane's `snapshot` Tool nutzen
-   - Oder manuell mit echtem iPhone erstellen
-
-### Schritt 5: App Icon vorbereiten
-
-Die App nutzt bereits `assets/icon.png`. Für iOS werden verschiedene Größen benötigt:
-
-1. **Mit flutter_launcher_icons** (bereits konfiguriert):
-   ```bash
-   flutter pub run flutter_launcher_icons
-   ```
-
-2. **Manuelle Anpassung** (falls nötig):
-   - Icon sollte 1024x1024 px sein (ohne Transparenz)
-   - Abgerundete Ecken werden automatisch von iOS hinzugefügt
-   - Hochladen in App Store Connect unter "App-Informationen"
-
-### Schritt 6: Build erstellen
-
-#### Debug Build (für lokales Testen)
 ```bash
-flutter build ios --debug
+base64 -i Zertifikat.p12 | pbcopy
 ```
 
-#### Release Build (für App Store)
+Heißt das Zertifikat noch „iPhone Distribution“, zusätzlich unter Settings →
+Secrets and variables → Actions → **Variables** die Variable
+`IOS_CODE_SIGN_IDENTITY` mit dem Wert `iPhone Distribution` anlegen.
+
+Das Bereitstellungsprofil („Provisioning Profile“) braucht kein Secret. fastlane
+holt es mit dem API-Schlüssel oder legt es an.
+
+### Einmalig: App in App Store Connect anlegen
+
+Ohne diesen Eintrag lehnt TestFlight den Upload ab.
+
+1. App Store Connect → Apps → „+“ → Neue App.
+   - Plattform: iOS
+   - Name: BBZ Cloud (muss im ganzen App Store eindeutig sein; sonst z. B.
+     „BBZ Cloud RD-ECK“)
+   - Primäre Sprache: Deutsch
+   - Bundle-ID: `com.bbzcloud.bbzcloudMobil`. Steht sie nicht in der Liste,
+     zuerst unter developer.apple.com → Identifiers registrieren
+     (Capabilities: keine nötig).
+   - SKU: frei wählbar, z. B. `bbzcloud-mobil`
+2. Kategorie: Bildung. Altersfreigabe über den Fragebogen ermitteln.
+3. **Datenschutzrichtlinie**: öffentlich erreichbare URL eintragen
+   (Inhalt: `docs/privacy_policy.html`).
+4. **App-Datenschutz** („Privacy Nutrition Label“): Die App sammelt keine
+   Analyse- oder Werbedaten und gibt nichts an Dritte weiter. Anmeldedaten
+   bleiben auf dem Gerät. Was man im Chat und in den Apps eingibt, geht nur an
+   die jeweiligen Dienste der Schule.
+
+## TestFlight
+
+Nach dem Upload verarbeitet Apple den Build, meist in 10–30 Minuten. Danach:
+
+- **Interne Tester** (bis zu 100 Personen mit Zugang zu App Store Connect)
+  können sofort testen.
+- **Externe Tester** (bis zu 10.000, per E-Mail oder **öffentlichem Link**)
+  brauchen eine kurze Beta-Prüfung durch Apple, meist unter einem Tag.
+  Ein TestFlight-Build läuft nach 90 Tagen ab.
+
+Getestet wird mit der App „TestFlight“ auf dem iPhone oder iPad.
+
+## Veröffentlichen: nur per Link („nicht gelistet“)
+
+Damit nur Schüler:innen und Lehrkräfte die App finden, ohne dass sie in der
+Suche auftaucht:
+
+1. Die App ganz normal zur Prüfung einreichen. Bei „Verfügbarkeit“ zunächst
+   nichts Besonderes einstellen.
+2. Nach der Freigabe die **nicht gelistete Verteilung** beantragen:
+   <https://developer.apple.com/support/unlisted-app-distribution/>
+3. Nach der Zusage ist die App nur über ihren App-Store-Link zu finden. Den
+   Link kann man per Mail, Moodle oder QR-Code weitergeben; Updates kommen wie
+   gewohnt über den App Store.
+
+Bis dahin kann der öffentliche TestFlight-Link die Lücke füllen.
+
+### Hinweise für die App-Prüfung
+
+Apple prüft jede Version, meist innerhalb von ein bis zwei Tagen.
+
+1. **Testzugang**: Ohne Anmeldung sieht man in der App fast nichts. Legt ein
+   Testkonto an (E-Mail und Passwort) und tragt es unter „App-Prüfung →
+   Anmeldeinformationen“ ein. Das Konto sollte den Chat und einige Apps
+   öffnen können.
+2. **Mindestfunktion (Richtlinie 4.2)**: Apple lehnt Apps ab, die nur eine
+   Webseite anzeigen. Beschreibt in den Notizen für die Prüfung, was die App
+   selbst kann: automatische Anmeldung in allen Schul-Apps, mehrere Apps
+   gleichzeitig offen, Aufgaben mit Ordnern und Erinnerungen, Downloads mit
+   Öffnen-Funktion, Chat mit Dateiversand.
+3. **Screenshots**: mindestens für 6,9" iPhone (1320 × 2868) und, weil die
+   App auf dem iPad läuft, für 13" iPad (2064 × 2752). Am einfachsten im
+   Simulator mit ⌘S.
+
+## Lokal bauen (optional)
+
+Auf einem Mac mit Xcode 26 oder neuer:
+
 ```bash
-flutter build ios --release
-```
-
-#### Archive erstellen (mit Xcode)
-1. Xcode öffnen:
-   ```bash
-   open ios/Runner.xcworkspace
-   ```
-
-2. In Xcode:
-   - Wähle "Any iOS Device" als Build-Ziel
-   - Menü: Product → Archive
-   - Warte bis Archivierung abgeschlossen
-   - Organizer öffnet sich automatisch
-
-3. **Upload zu App Store Connect**:
-   - Im Organizer: "Distribute App" klicken
-   - "App Store Connect" auswählen
-   - "Upload" auswählen
-   - Signing-Optionen bestätigen
-   - Warte auf Upload (kann 10-20 Min dauern)
-
-### Schritt 7: TestFlight Beta-Test (empfohlen)
-
-1. **TestFlight einrichten**
-   - In App Store Connect → TestFlight
-   - Build wird automatisch nach Upload verfügbar
-   - Interne Tester hinzufügen (bis zu 100)
-
-2. **Beta-Tester einladen**
-   - Interne Tester: Sofort verfügbar
-   - Externe Tester: Benötigt Beta-App-Review (~24h)
-
-3. **Feedback sammeln**
-   - TestFlight sammelt automatisch Crash-Reports
-   - Beta-Tester können Feedback geben
-   - Mehrere Test-Iterationen möglich
-
-### Schritt 8: App Store Submission
-
-1. **App-Details vervollständigen**
-   - Screenshots hochladen (alle Größen)
-   - App-Beschreibung schreiben (deutsch & englisch)
-   - Keywords für SEO optimieren
-   - Werbematerialien (optional)
-
-2. **Versionsinformationen**
-   - **Version**: 1.0.1 (aus pubspec.yaml)
-   - **Build**: 2 (aus pubspec.yaml)
-   - **Copyright**: © 2024 BBZ Rendsburg-Eckernförde
-   - **Release-Notizen**: Aus CHANGELOG.md
-
-3. **Einreichung zur Prüfung**
-   - Alle Abschnitte als "Bereit" markieren
-   - "Zur Prüfung einreichen" klicken
-   - Review-Prozess: 1-3 Werktage
-
-4. **Review-Status überwachen**
-   - "In Prüfung" → "Bereit für Verkauf"
-   - Bei Ablehnung: Feedback beachten und neu einreichen
-
-## 🚀 Fastlane Setup (Optional, für CI/CD)
-
-Für automatisierte Deployments kann Fastlane eingerichtet werden:
-
-### 1. Fastlane installieren
-```bash
-cd ios
-bundle install
-bundle exec fastlane init
-```
-
-### 2. Fastfile erstellen
-```ruby
-# ios/fastlane/Fastfile
-default_platform(:ios)
-
-platform :ios do
-  desc "Push a new beta build to TestFlight"
-  lane :beta do
-    increment_build_number(xcodeproj: "Runner.xcodeproj")
-    build_app(scheme: "Runner")
-    upload_to_testflight
-  end
-
-  desc "Deploy a new version to the App Store"
-  lane :release do
-    build_app(scheme: "Runner")
-    upload_to_app_store
-  end
-end
-```
-
-### 3. API Key einrichten
-- In App Store Connect: Users & Access → Keys
-- API Key erstellen und herunterladen
-- In Fastlane konfigurieren
-
-## 🔍 Troubleshooting
-
-### Häufige Probleme
-
-#### Problem: "No signing identity found"
-**Lösung**: 
-```bash
-# In Xcode: Preferences → Accounts → Download Manual Profiles
-# Oder Automatic Signing aktivieren
-```
-
-#### Problem: "Provisioning profile doesn't match"
-**Lösung**:
-```bash
-cd ios
-bundle exec fastlane match nuke development
-bundle exec fastlane match development --force
-```
-
-#### Problem: Build schlägt fehl mit "Pod install error"
-**Lösung**:
-```bash
-cd ios
-pod deintegrate
-pod install
-flutter clean
 flutter pub get
+flutter build ios --release --no-codesign --no-tree-shake-icons   # Prüfen, dass alles baut
+open ios/Runner.xcworkspace                 # Zum Testen auf dem eigenen Gerät
 ```
 
-#### Problem: "App Icon size mismatch"
-**Lösung**:
-```bash
-# Icon neu generieren
-flutter pub run flutter_launcher_icons
-```
+In Xcode für eigene Tests: Target **Runner** → Signing & Capabilities → Team
+wählen. Diese Änderung **nicht** committen. Die CI setzt das Signing selbst.
 
-## 📱 iOS-spezifische Features
+## Fehlersuche
 
-### Unterstützte Features
-- ✅ WebView mit JavaScript
-- ✅ File Downloads zu Documents Directory
-- ✅ Auto-Login via JavaScript Injection
-- ✅ Kamera & Foto-Zugriff
-- ✅ Mikrofon für Videokonferenzen
-- ✅ URL Schemes (Deep Linking)
-- ✅ System Browser Integration
+| Problem | Lösung |
+| --- | --- |
+| „TestFlight übersprungen“ im Lauf | Secrets fehlen, siehe Tabelle oben |
+| „Could not find app“ | App in App Store Connect anlegen (Bundle-ID prüfen) |
+| „No signing certificate … found“ | `.p12` enthält keinen privaten Schlüssel, oder `IOS_CODE_SIGN_IDENTITY` passt nicht zum Zertifikat |
+| Profil kann nicht angelegt werden | API-Schlüssel mit Zugriff Admin erstellen |
+| „Upload übersprungen – Build schon bei TestFlight“ | `+N` in `pubspec.yaml` erhöhen |
+| Apple meldet, das SDK sei zu alt | Der Workflow nimmt das neueste Xcode auf dem Runner; ggf. `runs-on` auf ein neueres macOS-Image stellen |
+| E-Mail „ITMS-91053 Missing API declaration“ | `PrivacyInfo.xcprivacy` zum Target Runner hinzufügen und die genannten Gründe eintragen |
 
-### Bekannte Einschränkungen
-- ❌ Schreiben ins öffentliche Downloads-Verzeichnis (iOS verwendet app-spezifisches Documents-Verzeichnis)
-- ❌ Cleartext HTTP (ATS erlaubt alle Verbindungen via NSAllowsArbitraryLoads)
+## Weitere Infos
 
-## 🎯 Checkliste vor Release
-
-- [ ] Apple Developer Account aktiv
-- [ ] Bundle ID registriert
-- [ ] Signing Certificates erstellt
-- [ ] Provisioning Profiles generiert
-- [ ] App Store Connect App erstellt
-- [ ] Screenshots in allen Größen hochgeladen
-- [ ] App Icon hochgeladen (1024x1024 px)
-- [ ] App-Beschreibung verfasst (DE & EN)
-- [ ] Privacy Policy gehostet und verlinkt
-- [ ] TestFlight Beta-Test durchgeführt
-- [ ] Alle App Store Guidelines überprüft
-- [ ] Copyright-Informationen korrekt
-- [ ] Kontakt-Informationen aktuell
-
-## 📚 Weitere Ressourcen
-
-- [Apple Developer Documentation](https://developer.apple.com/documentation/)
+- [Flutter: iOS-App veröffentlichen](https://docs.flutter.dev/deployment/ios)
+- [fastlane: iOS-Builds in CI](https://docs.fastlane.tools/best-practices/continuous-integration/github/)
 - [App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
-- [Flutter iOS Deployment](https://docs.flutter.dev/deployment/ios)
-- [Fastlane Documentation](https://docs.fastlane.tools/)
-- [App Store Connect Help](https://help.apple.com/app-store-connect/)
-
-## 🆘 Support
-
-Bei Fragen oder Problemen:
-- GitHub Issues: https://github.com/dclausen01/bbzcloud-mobil/issues
-- Flutter Discord: https://discord.gg/flutter
-- Stack Overflow: Tag `flutter` + `ios`
-
----
-
-**Letztes Update**: Oktober 2024
-**Version**: 1.0
-**Autor**: BBZ Cloud Team
+- [Nicht gelistete Verteilung](https://developer.apple.com/support/unlisted-app-distribution/)

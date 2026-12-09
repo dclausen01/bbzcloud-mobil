@@ -56,6 +56,17 @@ android/fastlane/report.xml
 android/fastlane/screenshots
 android/fastlane/test_output
 android/fastlane/README.md
+ios/fastlane/report.xml
+ios/fastlane/README.md
+ios/fastlane/Preview.html
+ios/fastlane/screenshots
+ios/fastlane/test_output
+build/ios/
+
+# Signing-Dateien für iOS nie einchecken
+*.p12
+*.p8
+*.mobileprovision
 
 # Play Store Service Account
 play-store-service-account.json
