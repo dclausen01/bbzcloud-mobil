@@ -6,7 +6,7 @@ import 'package:bbzcloud_mobil/services/login/login_scripts.dart';
 
 void main() {
   test('Zusatz-Passwörter fallen auf das Hauptpasswort zurück', () {
-    const c = Credentials(email: 'a@bbz-rd-eck.de', password: 'main');
+    const c = Credentials(email: 'schueler@example.de', password: 'main');
     expect(c.effectiveSecurityPassword, 'main');
     expect(c.effectiveWebuntisPassword, 'main');
     expect(c.effectiveSchulportalPassword, 'main');
@@ -35,6 +35,28 @@ void main() {
     expect(
       LoginScripts.build(LoginKind.bbb, withBbb)!.arguments(after: false)['p'],
       'bbb',
+    );
+  });
+
+  test('WebUntis: Lehrkräfte brauchen ein eigenes Passwort', () {
+    const teacher = Credentials(
+      email: 'lehrer@bbz-rd-eck.de',
+      password: 'main',
+      webuntisUsername: 'MUS',
+    );
+    expect(teacher.isTeacher, isTrue);
+    expect(teacher.effectiveWebuntisPassword, isNull);
+    expect(teacher.hasWebuntisLogin, isFalse);
+    expect(LoginScripts.build(LoginKind.webuntis, teacher), isNull);
+
+    final withOwn = teacher.copyWith(webuntisPassword: 'untis');
+    expect(withOwn.hasWebuntisLogin, isTrue);
+    expect(
+      LoginScripts.build(
+        LoginKind.webuntis,
+        withOwn,
+      )!.arguments(after: false)['p'],
+      'untis',
     );
   });
 

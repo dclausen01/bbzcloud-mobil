@@ -25,6 +25,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _webuntisUser = TextEditingController();
+  final _webuntisPassword = TextEditingController();
+  final _bbbPassword = TextEditingController();
   final _portalUser = TextEditingController();
 
   bool _storePassword = true;
@@ -42,6 +44,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _email.dispose();
     _password.dispose();
     _webuntisUser.dispose();
+    _webuntisPassword.dispose();
+    _bbbPassword.dispose();
     _portalUser.dispose();
     super.dispose();
   }
@@ -67,6 +71,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       email: _email.text.trim(),
       password: _storePassword ? _password.text : null,
       webuntisUsername: _webuntisUser.text.trim(),
+      // Lehrkräfte haben in WebUntis und BBB eigene Passwörter.
+      webuntisPassword: teacher ? _nonEmpty(_webuntisPassword.text) : null,
+      bbbPassword: teacher ? _nonEmpty(_bbbPassword.text) : null,
       schulportalUsername: teacher ? _portalUser.text.trim() : null,
     );
 
@@ -99,6 +106,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _continueAnyway() async {
     await ref.read(settingsProvider.notifier).completeFirstLaunch();
   }
+
+  static String? _nonEmpty(String v) => v.isEmpty ? null : v;
 
   @override
   Widget build(BuildContext context) {
@@ -223,9 +232,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           tilePadding: EdgeInsets.zero,
                           childrenPadding: const EdgeInsets.only(bottom: 8),
                           title: const Text('Weitere Zugangsdaten (optional)'),
-                          subtitle: const Text(
-                            'Abweichende Passwörter kannst du später in den '
-                            'Einstellungen eintragen.',
+                          subtitle: Text(
+                            teacher
+                                ? 'WebUntis und BigBlueButton haben eigene '
+                                      'Passwörter. Du kannst sie auch später '
+                                      'in den Einstellungen eintragen.'
+                                : 'Abweichende Passwörter kannst du später '
+                                      'in den Einstellungen eintragen.',
                           ),
                           children: [
                             TextFormField(
@@ -242,6 +255,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               ),
                             ),
                             if (teacher) ...[
+                              const SizedBox(height: 12),
+                              PasswordField(
+                                controller: _webuntisPassword,
+                                label: 'WebUntis-Passwort',
+                                autofillHints: null,
+                              ),
+                              const SizedBox(height: 12),
+                              PasswordField(
+                                controller: _bbbPassword,
+                                label: 'BigBlueButton-Passwort',
+                                autofillHints: null,
+                              ),
                               const SizedBox(height: 12),
                               TextFormField(
                                 controller: _portalUser,

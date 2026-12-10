@@ -101,7 +101,8 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
       email: _email.text.trim(),
       password: _password.text,
       webuntisUsername: _webuntisUser.text.trim(),
-      webuntisPassword: _own(_webuntisSame, _webuntisPassword),
+      // Lehrkräfte: eigenes WebUntis-Passwort, kein Rückgriff.
+      webuntisPassword: _own(!teacher && _webuntisSame, _webuntisPassword),
       // Für Schüler:innen gibt es BBB und Schulportal nicht. Vorhandene
       // Werte bleiben trotzdem erhalten, falls die Rolle wieder wechselt.
       bbbPassword: teacher ? _own(false, _bbbPassword) : _loaded.bbbPassword,
@@ -202,8 +203,9 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
                       title: 'WebUntis',
                       icon: Icons.calendar_month_outlined,
                       subtitle: teacher
-                          ? 'Benutzername ist dein Kürzel. Wird auch für die '
-                                'NotenApp verwendet. Leer lassen, um dich selbst '
+                          ? 'Benutzername ist dein Kürzel, auch für die '
+                                'NotenApp. WebUntis hat für Lehrkräfte ein '
+                                'eigenes Passwort. Leer lassen, um dich selbst '
                                 'anzumelden.'
                           : 'Leer lassen, um dich selbst anzumelden.',
                       children: [
@@ -218,13 +220,22 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
                           onChanged: (_) => setState(() {}),
                         ),
                         if (_webuntisUser.text.trim().isNotEmpty)
-                          SamePasswordField(
-                            same: _webuntisSame,
-                            onSameChanged: (v) =>
-                                setState(() => _webuntisSame = v),
-                            controller: _webuntisPassword,
-                            label: 'WebUntis-Passwort',
-                          ),
+                          teacher
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: PasswordField(
+                                    controller: _webuntisPassword,
+                                    label: 'WebUntis-Passwort',
+                                    autofillHints: null,
+                                  ),
+                                )
+                              : SamePasswordField(
+                                  same: _webuntisSame,
+                                  onSameChanged: (v) =>
+                                      setState(() => _webuntisSame = v),
+                                  controller: _webuntisPassword,
+                                  label: 'WebUntis-Passwort',
+                                ),
                       ],
                     ),
                     if (teacher) ...[

@@ -1,9 +1,12 @@
 /// BBZ Cloud Mobile - Zugangsdaten
 ///
 /// Für die Zusatz-Passwörter gilt: `null` heißt "wie das Hauptpasswort".
-/// So veraltet keine Kopie, wenn sich das Hauptpasswort ändert. Ausnahme ist
-/// BigBlueButton: Dort gibt es ein eigenes Konto mit eigenem Passwort.
+/// So veraltet keine Kopie, wenn sich das Hauptpasswort ändert. Ausnahmen:
+/// BigBlueButton (eigenes Konto) und WebUntis bei Lehrkräften (eigenes
+/// Passwort) – dort gibt es keinen Rückgriff auf das Hauptpasswort.
 library;
+
+import 'package:bbzcloud_mobil/core/constants/app_config.dart';
 
 class Credentials {
   const Credentials({
@@ -35,7 +38,9 @@ class Credentials {
   /// automatische Anmeldung bei WebUntis und in der NotenApp.
   final String? webuntisUsername;
 
-  /// WebUntis. `null` = Hauptpasswort.
+  /// WebUntis. Schüler:innen: `null` = Hauptpasswort. Lehrkräfte haben in
+  /// WebUntis ein eigenes Passwort, ohne das gibt es keine automatische
+  /// Anmeldung.
   final String? webuntisPassword;
 
   /// Schulportal SH (eigene Zugangsdaten). Ohne Benutzernamen keine
@@ -45,11 +50,16 @@ class Credentials {
   /// Schulportal SH. `null` = Hauptpasswort.
   final String? schulportalPassword;
 
+  /// Lehrkraft (an der E-Mail-Adresse erkannt).
+  bool get isTeacher => UserRole.forEmail(email ?? '') == UserRole.teacher;
+
   bool get hasBasicCredentials => _has(email);
   bool get hasAllCredentials => _has(email) && _has(password);
 
   String? get effectiveSecurityPassword => _or(securityPassword, password);
-  String? get effectiveWebuntisPassword => _or(webuntisPassword, password);
+  String? get effectiveWebuntisPassword => isTeacher
+      ? (_has(webuntisPassword) ? webuntisPassword : null)
+      : _or(webuntisPassword, password);
   String? get effectiveSchulportalPassword =>
       _or(schulportalPassword, password);
 
