@@ -12,6 +12,16 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: >-
+          macOS-Runner. Standard ist der Intel-Mac, weil GitHub Apple-Silicon-
+          Macs oft gar nicht zuteilt („not acquired by Runner“).
+        type: choice
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-latest
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -23,7 +33,10 @@ permissions:
 jobs:
   build:
     name: Build iOS
-    runs-on: macos-latest
+    # Intel-Mac, solange GitHub ihn anbietet: Apple-Silicon-Runner bekamen
+    # wiederholt keinen Rechner. Wenn das Intel-Image wegfällt, hier und
+    # oben bei `runner` auf macos-latest zurückstellen.
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
     env:
       HAS_SIGNING: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8_BASE64 != '' && secrets.IOS_DIST_CERT_P12_BASE64 != '' && secrets.APPLE_TEAM_ID != '' }}

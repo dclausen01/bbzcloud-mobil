@@ -24,6 +24,8 @@ eine neue, einfachere Bedienung.
 - Seite „Mehr“ mit Design (hell, dunkel, System), Systemfarben ab
   Android 12, Zoom für Chat und Apps, „Chat neu anmelden“
 - Ungelesen-Zähler am Chat-Bereich und am App-Symbol
+- „Nach oben“ im App-Menü (oder Titel antippen) scrollt auch in inneren
+  Listen ganz nach oben, z. B. im WebUntis-Stundenplan
 
 ### Verbessert
 - Automatische Anmeldung in den Apps zuverlässiger und abgesichert:
@@ -39,6 +41,18 @@ eine neue, einfachere Bedienung.
 - Heute fällige Aufgaben wurden als überfällig angezeigt
 - „Alle Daten löschen“ blieb am Ladekreis hängen
 - Das Chat-Token erscheint nicht mehr im Protokoll
+- BigBlueButton meldet sich nur noch mit dem eigenen BBB-Passwort an
+  (wie in der Desktop-App), nicht mehr mit dem Schulpasswort
+- WebUntis: Lehrkräfte haben ein eigenes Passwortfeld ohne Rückgriff auf
+  das Schulpasswort; beim Einrichten lassen sich WebUntis- und
+  BBB-Passwort gleich mit eintragen
+- iOS: Seiten wie TaskCards und Nextcloud waren breiter als der
+  Bildschirm; der Zoom vergrößert dort jetzt nur noch die Schrift
+- WebUntis: Der Stundenplan sprang beim Hochscrollen zurück, und rechts
+  war die Seite abgeschnitten. Auf dem Handy zeigt die App WebUntis jetzt
+  in 600 Pixeln Breite: Desktop-Ansicht mit Seitenleiste, gut lesbar, ohne
+  CSS-Zoom
+- iOS: App-Symbol ohne Transparenz (sonst lehnt Apple den Upload ab)
 
 ### Technisch
 - Nur noch verschlüsselte Verbindungen (HTTPS); eigene Apps mit http://

@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:bbzcloud_mobil/core/constants/app_catalog.dart';
 import 'package:bbzcloud_mobil/data/models/credentials.dart';
+import 'package:bbzcloud_mobil/services/login/login_scripts.dart';
 
 void main() {
   test('Zusatz-Passwörter fallen auf das Hauptpasswort zurück', () {
-    const c = Credentials(email: 'a@bbz-rd-eck.de', password: 'main');
-    expect(c.effectiveBbbPassword, 'main');
+    const c = Credentials(email: 'schueler@example.de', password: 'main');
     expect(c.effectiveSecurityPassword, 'main');
     expect(c.effectiveWebuntisPassword, 'main');
     expect(c.effectiveSchulportalPassword, 'main');
@@ -17,8 +18,46 @@ void main() {
       bbbPassword: 'bbb',
       securityPassword: 'sec',
     );
-    expect(c.effectiveBbbPassword, 'bbb');
     expect(c.effectiveSecurityPassword, 'sec');
+  });
+
+  test('BigBlueButton nur mit eigenem Passwort', () {
+    const without = Credentials(email: 'a@bbz-rd-eck.de', password: 'main');
+    expect(without.hasBbbLogin, isFalse);
+    expect(LoginScripts.build(LoginKind.bbb, without), isNull);
+
+    const withBbb = Credentials(
+      email: 'a@bbz-rd-eck.de',
+      password: 'main',
+      bbbPassword: 'bbb',
+    );
+    expect(withBbb.hasBbbLogin, isTrue);
+    expect(
+      LoginScripts.build(LoginKind.bbb, withBbb)!.arguments(after: false)['p'],
+      'bbb',
+    );
+  });
+
+  test('WebUntis: Lehrkräfte brauchen ein eigenes Passwort', () {
+    const teacher = Credentials(
+      email: 'lehrer@bbz-rd-eck.de',
+      password: 'main',
+      webuntisUsername: 'MUS',
+    );
+    expect(teacher.isTeacher, isTrue);
+    expect(teacher.effectiveWebuntisPassword, isNull);
+    expect(teacher.hasWebuntisLogin, isFalse);
+    expect(LoginScripts.build(LoginKind.webuntis, teacher), isNull);
+
+    final withOwn = teacher.copyWith(webuntisPassword: 'untis');
+    expect(withOwn.hasWebuntisLogin, isTrue);
+    expect(
+      LoginScripts.build(
+        LoginKind.webuntis,
+        withOwn,
+      )!.arguments(after: false)['p'],
+      'untis',
+    );
   });
 
   test('WebUntis und Schulportal nur mit Benutzername', () {

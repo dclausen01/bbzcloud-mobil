@@ -109,6 +109,8 @@ class _AppScreenState extends ConsumerState<AppScreen> {
     switch (action) {
       case _MenuAction.forward:
         await c.goForward();
+      case _MenuAction.top:
+        await c.scrollToTop();
       case _MenuAction.home:
         await c.goHome();
       case _MenuAction.browser:
@@ -142,7 +144,12 @@ class _AppScreenState extends ConsumerState<AppScreen> {
               onPressed: _close,
             ),
             titleSpacing: 0,
-            title: _Title(title: c.title, host: hostOf(c.url)),
+            // Wie die Statusleiste unter iOS: Antippen scrollt nach oben.
+            title: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: c.scrollToTop,
+              child: _Title(title: c.title, host: hostOf(c.url)),
+            ),
             actions: [
               if (download != null)
                 Padding(
@@ -169,6 +176,14 @@ class _AppScreenState extends ConsumerState<AppScreen> {
                     child: const ListTile(
                       leading: Icon(Icons.arrow_forward),
                       title: Text('Vorwärts'),
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: _MenuAction.top,
+                    child: ListTile(
+                      leading: Icon(Icons.vertical_align_top),
+                      title: Text('Nach oben'),
+                      subtitle: Text('Oder auf den Titel tippen'),
                     ),
                   ),
                   if (c.definition != null)
@@ -254,7 +269,7 @@ class _AppScreenState extends ConsumerState<AppScreen> {
   }
 }
 
-enum _MenuAction { forward, home, browser, copy, quit }
+enum _MenuAction { forward, top, home, browser, copy, quit }
 
 class _Title extends StatelessWidget {
   const _Title({required this.title, required this.host});

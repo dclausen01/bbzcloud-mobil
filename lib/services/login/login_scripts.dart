@@ -54,7 +54,7 @@ class LoginScripts {
       case LoginKind.nextcloud:
         (user, pass, body) = (c.email, c.password, _adfsApps);
       case LoginKind.bbb:
-        (user, pass, body) = (c.email, c.effectiveBbbPassword, _bbb);
+        (user, pass, body) = (c.email, c.bbbPassword, _bbb);
       case LoginKind.wiki:
         (user, pass, body) = (c.email, c.password, _wiki);
       case LoginKind.webuntis:
@@ -311,15 +311,27 @@ class PageTweaks {
   static List<String> forApp(AppDefinition? app) {
     if (app == null) return const [];
     return switch (app.id) {
-      'webuntis' => [_webuntis(app.pageZoom ?? 1.0)],
+      'webuntis' => [_webuntis],
       'outlook' => [_outlookErrorPage],
       _ => const [],
     };
   }
 
+  /// Layoutbreite für WebUntis auf dem Handy (CSS-Pixel), siehe [_webuntis].
+  static const int _webuntisPhoneWidth = 600;
+
   /// WebUntis: "Im Browser öffnen" wegklicken, App-Banner ausblenden und
-  /// die Desktop-Ansicht vergrößern.
-  static String _webuntis(double zoom) =>
+  /// die Desktop-Ansicht auf dem Handy lesbar machen.
+  ///
+  /// Mit Desktop-User-Agent legt WebUntis seine Seite rund 900 Pixel breit
+  /// an; auf dem Handy wird alles winzig. Deshalb bekommt die Seite dort
+  /// einen Viewport von [_webuntisPhoneWidth] Pixeln: Seitenleiste und Inhalt
+  /// passen nebeneinander, alles ist etwa 1,5-mal so groß, und nichts ragt
+  /// über den Rand. Nicht über CSS `zoom` – das verschob `vh`-Höhen, der
+  /// Stundenplan federte beim Hochscrollen zurück. Und nicht schmaler: Bei
+  /// 260 Pixeln füllte die Seitenleiste den ganzen Bildschirm. Tablets (ab
+  /// 600 Pixeln kurzer Seite) behalten WebUntis' eigene Darstellung.
+  static const String _webuntis =
       '''
 (function() {
   if (!/(^|\\.)webuntis\\.com\$/.test(location.hostname)) return;
@@ -327,10 +339,36 @@ class PageTweaks {
     const style = document.createElement('style');
     style.id = 'bbz-webuntis-style';
     style.textContent =
-      'body { zoom: $zoom; }' +
       'div.mobile-banner, .mobile-banner, [class*="mobile-banner"], [class*="app-banner"]' +
       ' { display: none !important; }';
     (document.head || document.documentElement).appendChild(style);
+  }
+  const phoneWidth = $_webuntisPhoneWidth;
+  const short = Math.min(screen.width, screen.height);
+  const fit = () => {
+    const landscape = matchMedia('(orientation: landscape)').matches;
+    const side = landscape ? Math.max(screen.width, screen.height) : short;
+    const width = Math.max(phoneWidth, side);
+    const content = 'width=' + width + ', initial-scale=' + (side / width).toFixed(3);
+    let vp = document.querySelector('meta[name="viewport"]');
+    if (!vp) {
+      vp = document.createElement('meta');
+      vp.name = 'viewport';
+      (document.head || document.documentElement).appendChild(vp);
+    }
+    if (vp.getAttribute('content') !== content) vp.setAttribute('content', content);
+  };
+  if (short < phoneWidth) {
+    fit();
+    if (!window.__bbzViewport) {
+      window.__bbzViewport = true;
+      // WebUntis setzt seinen Viewport selbst (#app-viewport) – zurückholen.
+      new MutationObserver(fit).observe(document.head || document.documentElement, {
+        subtree: true, childList: true, attributes: true, attributeFilter: ['content'],
+      });
+      addEventListener('orientationchange', () => setTimeout(fit, 300));
+      addEventListener('resize', fit);
+    }
   }
   const closeDialog = () => {
     for (const el of document.querySelectorAll('a, button')) {

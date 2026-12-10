@@ -187,6 +187,35 @@ class AppWebViewController extends ChangeNotifier {
   /// Zurück zur Startseite der App.
   Future<void> goHome() => loadUrl(initialUrl);
 
+  /// Ganz nach oben – auch in inneren Listen und Frames der Seite. Der
+  /// WebUntis-Stundenplan etwa startet abends bei der aktuellen Uhrzeit.
+  Future<void> scrollToTop() async {
+    try {
+      await _web?.evaluateJavascript(source: _scrollToTopJs);
+    } catch (e) {
+      logger.warning('$id: nach oben scrollen fehlgeschlagen: $e');
+    }
+  }
+
+  static const String _scrollToTopJs = '''
+(function () {
+  function toTop(doc) {
+    try {
+      doc.defaultView.scrollTo(0, 0);
+      var all = doc.querySelectorAll('*');
+      for (var i = 0; i < all.length; i++) {
+        var el = all[i];
+        if (el.scrollTop > 0) el.scrollTop = 0;
+        if (el.tagName === 'IFRAME') {
+          try { if (el.contentDocument) toTop(el.contentDocument); } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  }
+  toTop(document);
+})();
+''';
+
   Future<bool> openExternally() async {
     final uri = Uri.tryParse(url);
     if (uri == null) return false;
@@ -311,9 +340,8 @@ class _AppWebViewState extends ConsumerState<AppWebView>
       mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
       userAgent: _desktopUa ? kDesktopUserAgent : '',
       applicationNameForUserAgent: kUserAgentSuffix,
+      // Android. Unter iOS übernimmt das [_iosTextZoomScript].
       textZoom: zoom,
-      pageZoom: zoom / 100,
-      initialScale: def?.pageZoom != null ? (def!.pageZoom! * 100).round() : 0,
       supportZoom: true,
       builtInZoomControls: true,
       displayZoomControls: false,
@@ -325,14 +353,50 @@ class _AppWebViewState extends ConsumerState<AppWebView>
   }
 
   Future<void> _applyZoom(int zoom) async {
+    final web = c._web;
+    if (web == null) return;
     try {
-      await c._web?.setSettings(
-        settings: InAppWebViewSettings(textZoom: zoom, pageZoom: zoom / 100),
-      );
+      if (_isIOS) {
+        // Für spätere Seitenaufrufe austauschen und sofort anwenden.
+        await web.removeUserScriptsByGroupName(groupName: _zoomScriptGroup);
+        await web.addUserScript(userScript: _iosZoomUserScript(zoom));
+        await web.evaluateJavascript(source: _iosTextZoomScript(zoom));
+      } else {
+        await web.setSettings(settings: InAppWebViewSettings(textZoom: zoom));
+      }
     } catch (e) {
       logger.warning('${c.id}: Zoom nicht übernommen: $e');
     }
   }
+
+  // Unter iOS ist `textZoom` wirkungslos, und `pageZoom` vergrößert die
+  // fertig gesetzte Seite, ohne sie neu umzubrechen: Sie wird breiter als
+  // der Bildschirm (TaskCards, Nextcloud …). Darum dort nur die Schrift
+  // vergrößern – wie `textZoom` unter Android.
+  static bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
+
+  static const String _zoomScriptGroup = 'bbz-text-zoom';
+
+  static UserScript _iosZoomUserScript(int zoom) => UserScript(
+    groupName: _zoomScriptGroup,
+    source: _iosTextZoomScript(zoom),
+    injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+  );
+
+  static String _iosTextZoomScript(int zoom) =>
+      '''
+(function () {
+  var z = '$zoom%';
+  function apply() {
+    var el = document.documentElement;
+    if (!el) return false;
+    el.style.setProperty('-webkit-text-size-adjust', z, 'important');
+    el.style.setProperty('text-size-adjust', z, 'important');
+    return true;
+  }
+  if (!apply()) document.addEventListener('DOMContentLoaded', apply);
+})();
+''';
 
   // --- Anmeldung -------------------------------------------------------------
 
@@ -586,6 +650,7 @@ class _AppWebViewState extends ConsumerState<AppWebView>
               : URLRequest(url: WebUri(c.url)),
           initialSettings: _settings(ref.read(webviewZoomProvider)),
           initialUserScripts: UnmodifiableListView([
+            if (_isIOS) _iosZoomUserScript(ref.read(webviewZoomProvider)),
             for (final js in PageTweaks.forApp(def))
               UserScript(
                 source: js,
