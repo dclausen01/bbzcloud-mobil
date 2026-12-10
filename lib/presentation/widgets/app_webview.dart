@@ -187,6 +187,35 @@ class AppWebViewController extends ChangeNotifier {
   /// Zurück zur Startseite der App.
   Future<void> goHome() => loadUrl(initialUrl);
 
+  /// Ganz nach oben – auch in inneren Listen und Frames der Seite. Der
+  /// WebUntis-Stundenplan etwa startet abends bei der aktuellen Uhrzeit.
+  Future<void> scrollToTop() async {
+    try {
+      await _web?.evaluateJavascript(source: _scrollToTopJs);
+    } catch (e) {
+      logger.warning('$id: nach oben scrollen fehlgeschlagen: $e');
+    }
+  }
+
+  static const String _scrollToTopJs = '''
+(function () {
+  function toTop(doc) {
+    try {
+      doc.defaultView.scrollTo(0, 0);
+      var all = doc.querySelectorAll('*');
+      for (var i = 0; i < all.length; i++) {
+        var el = all[i];
+        if (el.scrollTop > 0) el.scrollTop = 0;
+        if (el.tagName === 'IFRAME') {
+          try { if (el.contentDocument) toTop(el.contentDocument); } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  }
+  toTop(document);
+})();
+''';
+
   Future<bool> openExternally() async {
     final uri = Uri.tryParse(url);
     if (uri == null) return false;
