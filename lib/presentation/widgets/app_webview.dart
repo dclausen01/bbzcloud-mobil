@@ -342,7 +342,6 @@ class _AppWebViewState extends ConsumerState<AppWebView>
       applicationNameForUserAgent: kUserAgentSuffix,
       // Android. Unter iOS übernimmt das [_iosTextZoomScript].
       textZoom: zoom,
-      initialScale: def?.pageZoom != null ? (def!.pageZoom! * 100).round() : 0,
       supportZoom: true,
       builtInZoomControls: true,
       displayZoomControls: false,

@@ -48,6 +48,8 @@ eine neue, einfachere Bedienung.
   BBB-Passwort gleich mit eintragen
 - iOS: Seiten wie TaskCards und Nextcloud waren breiter als der
   Bildschirm; der Zoom vergrößert dort jetzt nur noch die Schrift
+- WebUntis: Der Stundenplan sprang beim Hochscrollen zurück. Die
+  Vergrößerung läuft jetzt über den Viewport statt über CSS-Zoom
 - iOS: App-Symbol ohne Transparenz (sonst lehnt Apple den Upload ab)
 
 ### Technisch

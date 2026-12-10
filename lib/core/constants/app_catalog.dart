@@ -97,7 +97,8 @@ class AppDefinition {
   final List<String> loginDomains;
   final UserAgentMode userAgent;
 
-  /// CSS-Zoom für Seiten, die mit Desktop-User-Agent sonst zu klein sind.
+  /// Vergrößerung für Seiten, die mit Desktop-User-Agent sonst zu klein
+  /// sind. Umgesetzt über den Viewport (siehe `PageTweaks`).
   final double? pageZoom;
 
   /// Nach so langer Zeit im Hintergrund neu laden (z. B. Outlook, dessen
