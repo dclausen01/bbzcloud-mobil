@@ -173,6 +173,7 @@ wählen. Diese Änderung **nicht** committen. Die CI setzt das Signing selbst.
 | Problem | Lösung |
 | --- | --- |
 | „TestFlight übersprungen“ im Lauf | Secrets fehlen, siehe Tabelle oben |
+| Lauf bricht nach 15 Minuten ohne Schritte ab („not acquired by Runner“) | GitHub hat keinen freien Apple-Silicon-Mac. Actions → Build iOS → „Run workflow“ mit Runner `macos-26-intel` starten |
 | „Could not find app“ | App in App Store Connect anlegen (Bundle-ID prüfen) |
 | „No signing certificate … found“ | `.p12` enthält keinen privaten Schlüssel, oder `IOS_CODE_SIGN_IDENTITY` passt nicht zum Zertifikat |
 | Profil kann nicht angelegt werden | API-Schlüssel mit Zugriff Admin erstellen |
