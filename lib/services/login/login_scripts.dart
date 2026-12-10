@@ -311,20 +311,19 @@ class PageTweaks {
   static List<String> forApp(AppDefinition? app) {
     if (app == null) return const [];
     return switch (app.id) {
-      'webuntis' => [_webuntis(app.pageZoom ?? 1.0)],
+      'webuntis' => const [_webuntis],
       'outlook' => [_outlookErrorPage],
       _ => const [],
     };
   }
 
-  /// WebUntis: "Im Browser öffnen" wegklicken, App-Banner ausblenden und
-  /// die Desktop-Ansicht vergrößern.
+  /// WebUntis: "Im Browser öffnen" wegklicken und App-Banner ausblenden.
   ///
-  /// Vergrößert wird über den Viewport (schmaleres Layout, Maßstab [zoom]),
-  /// nicht über CSS `zoom`: Das brachte Scrollbereiche und `vh`-Höhen
-  /// durcheinander, der Stundenplan federte beim Hochscrollen zurück.
-  static String _webuntis(double zoom) =>
-      '''
+  /// Kein eigener Zoom: WebUntis passt sich selbst ans Handy an
+  /// (`width=device-width`). CSS-`zoom` und ein umgeschriebener Viewport
+  /// brachten Scrollbereiche bzw. das Layout durcheinander; die Schrift
+  /// folgt dem allgemeinen Zoom der App.
+  static const String _webuntis = '''
 (function() {
   if (!/(^|\\.)webuntis\\.com\$/.test(location.hostname)) return;
   if (!document.getElementById('bbz-webuntis-style')) {
@@ -334,33 +333,6 @@ class PageTweaks {
       'div.mobile-banner, .mobile-banner, [class*="mobile-banner"], [class*="app-banner"]' +
       ' { display: none !important; }';
     (document.head || document.documentElement).appendChild(style);
-  }
-  const zoom = $zoom;
-  const fit = () => {
-    let vp = document.querySelector('meta[name="viewport"]');
-    if (!vp) {
-      vp = document.createElement('meta');
-      vp.name = 'viewport';
-      (document.head || document.documentElement).appendChild(vp);
-    }
-    const short = Math.min(screen.width, screen.height);
-    const long = Math.max(screen.width, screen.height);
-    const landscape = matchMedia('(orientation: landscape)').matches;
-    const width = Math.round((landscape ? long : short) / zoom);
-    const content = 'width=' + width + ', initial-scale=' + zoom;
-    if (vp.getAttribute('content') !== content) vp.setAttribute('content', content);
-  };
-  if (zoom > 1) {
-    fit();
-    if (!window.__bbzViewport) {
-      window.__bbzViewport = true;
-      // WebUntis setzt seinen Viewport selbst (#app-viewport) – zurückholen.
-      new MutationObserver(fit).observe(document.head || document.documentElement, {
-        subtree: true, childList: true, attributes: true, attributeFilter: ['content'],
-      });
-      addEventListener('orientationchange', () => setTimeout(fit, 300));
-      addEventListener('resize', fit);
-    }
   }
   const closeDialog = () => {
     for (const el of document.querySelectorAll('a, button')) {

@@ -71,7 +71,6 @@ class AppDefinition {
     this.login = LoginKind.none,
     this.loginDomains = const [],
     this.userAgent = UserAgentMode.standard,
-    this.pageZoom,
     this.reloadAfterIdle,
     this.dormant = false,
     this.hiddenByDefault = false,
@@ -96,10 +95,6 @@ class AppDefinition {
   /// allen anderen Hosts werden niemals Zugangsdaten eingetragen.
   final List<String> loginDomains;
   final UserAgentMode userAgent;
-
-  /// Vergrößerung für Seiten, die mit Desktop-User-Agent sonst zu klein
-  /// sind. Umgesetzt über den Viewport (siehe `PageTweaks`).
-  final double? pageZoom;
 
   /// Nach so langer Zeit im Hintergrund neu laden (z. B. Outlook, dessen
   /// Sitzung dann meist abgelaufen ist und das nur noch Fehler zeigt).
@@ -166,7 +161,6 @@ class AppCatalog {
       login: LoginKind.webuntis,
       loginDomains: ['webuntis.com'],
       userAgent: UserAgentMode.desktop,
-      pageZoom: 1.5,
     ),
     AppDefinition(
       id: 'nextcloud',
