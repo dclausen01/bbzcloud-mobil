@@ -39,6 +39,11 @@ eine neue, einfachere Bedienung.
 - Heute fällige Aufgaben wurden als überfällig angezeigt
 - „Alle Daten löschen“ blieb am Ladekreis hängen
 - Das Chat-Token erscheint nicht mehr im Protokoll
+- BigBlueButton meldet sich nur noch mit dem eigenen BBB-Passwort an
+  (wie in der Desktop-App), nicht mehr mit dem Schulpasswort
+- iOS: Seiten wie TaskCards und Nextcloud waren breiter als der
+  Bildschirm; der Zoom vergrößert dort jetzt nur noch die Schrift
+- iOS: App-Symbol ohne Transparenz (sonst lehnt Apple den Upload ab)
 
 ### Technisch
 - Nur noch verschlüsselte Verbindungen (HTTPS); eigene Apps mit http://
