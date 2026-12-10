@@ -38,6 +38,17 @@ void main() {
     );
   });
 
+  test('Handbuch: ADFS mit Schul-E-Mail und Schulpasswort', () {
+    const c = Credentials(email: 'a@bbz-rd-eck.de', password: 'main');
+    expect(AppCatalog.byId('handbuch')!.login, LoginKind.adfs);
+    final s = LoginScripts.build(LoginKind.adfs, c)!;
+    expect(s.arguments(after: false), containsPair('u', 'a@bbz-rd-eck.de'));
+    expect(s.arguments(after: false), containsPair('p', 'main'));
+    expect(s.body, contains('#userNameInput'));
+    // Kein Nextcloud-SAML-Knopf auf fremden Seiten.
+    expect(s.body, isNot(contains('user_saml')));
+  });
+
   test('WebUntis: Lehrkräfte brauchen ein eigenes Passwort', () {
     const teacher = Credentials(
       email: 'lehrer@bbz-rd-eck.de',

@@ -26,6 +26,8 @@ eine neue, einfachere Bedienung.
 - Ungelesen-Zähler am Chat-Bereich und am App-Symbol
 - „Nach oben“ im App-Menü (oder Titel antippen) scrollt auch in inneren
   Listen ganz nach oben, z. B. im WebUntis-Stundenplan
+- Handbuch meldet sich automatisch über ADFS an (Schul-E-Mail und
+  Schulpasswort)
 
 ### Verbessert
 - Automatische Anmeldung in den Apps zuverlässiger und abgesichert:
@@ -53,6 +55,8 @@ eine neue, einfachere Bedienung.
   in 600 Pixeln Breite: Desktop-Ansicht mit Seitenleiste, gut lesbar, ohne
   CSS-Zoom
 - iOS: App-Symbol ohne Transparenz (sonst lehnt Apple den Upload ab)
+- Das Kreuz in Fenstern (z. B. Webmail aus dem Schulportal, Links aus dem
+  Chat) schloss nicht
 
 ### Technisch
 - Nur noch verschlüsselte Verbindungen (HTTPS); eigene Apps mit http://

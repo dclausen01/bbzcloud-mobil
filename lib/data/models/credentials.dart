@@ -20,7 +20,8 @@ class Credentials {
     this.schulportalPassword,
   });
 
-  /// Schul-E-Mail (Moodle, Nextcloud, Outlook/ADFS, BBB, Intranet, Chat).
+  /// Schul-E-Mail (Moodle, Nextcloud, Outlook/ADFS, Handbuch, BBB, Intranet,
+  /// Chat).
   final String? email;
 
   /// Hauptpasswort.
