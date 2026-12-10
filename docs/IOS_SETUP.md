@@ -115,13 +115,21 @@ Ohne diesen Eintrag lehnt TestFlight den Upload ab.
 
 Nach dem Upload verarbeitet Apple den Build, meist in 10–30 Minuten. Danach:
 
-- **Interne Tester** (bis zu 100 Personen mit Zugang zu App Store Connect)
-  können sofort testen.
-- **Externe Tester** (bis zu 10.000, per E-Mail oder **öffentlichem Link**)
-  brauchen eine kurze Beta-Prüfung durch Apple, meist unter einem Tag.
-  Ein TestFlight-Build läuft nach 90 Tagen ab.
+- **Interne Tester** (bis zu 100 Personen, die in App Store Connect als
+  Nutzer eingetragen sind): TestFlight → „Interne Tests“ → Gruppe anlegen,
+  Personen und Build hinzufügen. Keine Prüfung, sofort testbar.
+- **Externe Tester** (bis zu 10.000, per E-Mail oder **öffentlichem Link**):
+  TestFlight → „Externe Tests“ → Gruppe anlegen, Build hinzufügen,
+  Testinformationen ausfüllen (Beschreibung, Feedback-E-Mail, Testzugang,
+  siehe „Hinweise für die App-Prüfung“) und zur Prüfung einreichen. Solange
+  der Build „Bereit zur Übermittlung“ zeigt, ist er noch nicht eingereicht
+  und für externe Tester nicht sichtbar. Die Beta-Prüfung dauert meist unter
+  einem Tag.
+- Ein TestFlight-Build läuft nach 90 Tagen ab.
 
-Getestet wird mit der App „TestFlight“ auf dem iPhone oder iPad.
+Getestet wird mit der App „TestFlight“ auf dem iPhone oder iPad. Die
+Einladungs-E-Mail auf dem Gerät öffnen und „In TestFlight anzeigen“ tippen;
+erst dann erscheint die App dort.
 
 ## Veröffentlichen: nur per Link („nicht gelistet“)
 
@@ -177,6 +185,7 @@ wählen. Diese Änderung **nicht** committen. Die CI setzt das Signing selbst.
 | „Could not find app“ | App in App Store Connect anlegen (Bundle-ID prüfen) |
 | „No signing certificate … found“ | `.p12` enthält keinen privaten Schlüssel, oder `IOS_CODE_SIGN_IDENTITY` passt nicht zum Zertifikat |
 | Profil kann nicht angelegt werden | API-Schlüssel mit Zugriff Admin erstellen |
+| „Invalid large app icon … alpha channel“ (90717) | Icons mit `dart run flutter_launcher_icons` neu erzeugen (`remove_alpha_ios: true` steht in `pubspec.yaml`). Die Änderung des Tools an `ios/Runner.xcodeproj/project.pbxproj` nicht committen |
 | „Upload übersprungen – Build schon bei TestFlight“ | `+N` in `pubspec.yaml` erhöhen |
 | Apple meldet, das SDK sei zu alt | Der Workflow nimmt das neueste Xcode auf dem Runner; ggf. `runs-on` auf ein neueres macOS-Image stellen |
 | E-Mail „ITMS-91053 Missing API declaration“ | `PrivacyInfo.xcprivacy` zum Target Runner hinzufügen und die genannten Gründe eintragen |
