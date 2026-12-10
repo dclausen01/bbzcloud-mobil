@@ -90,6 +90,9 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
+  # Apple lehnt App-Icons mit Alpha-Kanal ab (Fehler 90717 beim Upload).
+  remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"
   image_path: "assets/icon.png"
   min_sdk_android: 21
   adaptive_icon_background: "#FFFFFF"
