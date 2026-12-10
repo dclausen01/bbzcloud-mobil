@@ -24,7 +24,11 @@ Seite „Mehr“ verlinkt sie.
 
 ## Automatischer Build in GitHub Actions
 
-Der Workflow **Build iOS** läuft auf einem macOS-Runner:
+Der Workflow **Build iOS** läuft auf einem Intel-Mac von GitHub
+(`macos-26-intel`), weil Apple-Silicon-Macs (`macos-latest`) oft keinen
+Rechner bekommen. Fällt das Intel-Image weg, `runs-on` und den Standard
+von `runner` in `.github/workflows/build-ios.yml` auf `macos-latest`
+stellen.
 
 | Anlass | Was passiert |
 | --- | --- |
@@ -181,7 +185,7 @@ wählen. Diese Änderung **nicht** committen. Die CI setzt das Signing selbst.
 | Problem | Lösung |
 | --- | --- |
 | „TestFlight übersprungen“ im Lauf | Secrets fehlen, siehe Tabelle oben |
-| Lauf bricht nach 15 Minuten ohne Schritte ab („not acquired by Runner“) | GitHub hat keinen freien Apple-Silicon-Mac. Actions → Build iOS → „Run workflow“ mit Runner `macos-26-intel` starten |
+| Lauf bricht nach 15 Minuten ohne Schritte ab („not acquired by Runner“) | GitHub hat keinen freien Mac dieses Typs. Actions → Build iOS → „Run workflow“ mit dem anderen Runner starten |
 | „Could not find app“ | App in App Store Connect anlegen (Bundle-ID prüfen) |
 | „No signing certificate … found“ | `.p12` enthält keinen privaten Schlüssel, oder `IOS_CODE_SIGN_IDENTITY` passt nicht zum Zertifikat |
 | Profil kann nicht angelegt werden | API-Schlüssel mit Zugriff Admin erstellen |
