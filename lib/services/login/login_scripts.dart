@@ -54,7 +54,7 @@ class LoginScripts {
       case LoginKind.nextcloud:
         (user, pass, body) = (c.email, c.password, _adfsApps);
       case LoginKind.bbb:
-        (user, pass, body) = (c.email, c.effectiveBbbPassword, _bbb);
+        (user, pass, body) = (c.email, c.bbbPassword, _bbb);
       case LoginKind.wiki:
         (user, pass, body) = (c.email, c.password, _wiki);
       case LoginKind.webuntis:

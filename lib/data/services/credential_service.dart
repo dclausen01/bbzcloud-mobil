@@ -19,7 +19,7 @@ class CredentialService {
   );
 
   /// Speichert alle Felder. Leere oder `null`-Felder werden gelöscht –
-  /// bei den Zusatz-Passwörtern heißt das "wie Hauptpasswort".
+  /// bei den Zusatz-Passwörtern (außer BBB) heißt das "wie Hauptpasswort".
   Future<void> saveCredentials(Credentials c) async {
     await _put(StorageKeys.credentialEmail, c.email?.trim());
     await _put(StorageKeys.credentialPassword, c.password);
@@ -28,11 +28,8 @@ class CredentialService {
       c.securityPassword,
       c.password,
     );
-    await _putUnlessMain(
-      StorageKeys.credentialBbbPassword,
-      c.bbbPassword,
-      c.password,
-    );
+    // BBB hat ein eigenes Konto: auch ein gleiches Passwort bleibt stehen.
+    await _put(StorageKeys.credentialBbbPassword, c.bbbPassword);
     await _put(
       StorageKeys.credentialWebuntisUsername,
       c.webuntisUsername?.trim(),
@@ -80,7 +77,8 @@ class CredentialService {
   /// Bis 1.3 hat die App das Hauptpasswort als Kopie in die Felder für
   /// BBB, WebUntis und Chat-Verschlüsselung geschrieben. Diese Kopien
   /// veralten beim Passwortwechsel. Gleiche Kopien werden deshalb gelöscht
-  /// ("wie Hauptpasswort"). Außerdem war der WebUntis-Benutzername eine
+  /// ("wie Hauptpasswort"). BBB bleibt, weil es dort keinen Rückgriff auf das
+  /// Hauptpasswort gibt. Außerdem war der WebUntis-Benutzername eine
   /// E-Mail-Adresse – die ist bei WebUntis nie richtig und wird verworfen.
   Future<void> migrate() async {
     try {
@@ -90,7 +88,6 @@ class CredentialService {
       final main = all[StorageKeys.credentialPassword];
       for (final key in const [
         StorageKeys.credentialSecurityPassword,
-        StorageKeys.credentialBbbPassword,
         StorageKeys.credentialWebuntisPassword,
       ]) {
         final v = all[key];

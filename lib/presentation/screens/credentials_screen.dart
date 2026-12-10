@@ -30,7 +30,6 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
   final _securityPassword = TextEditingController();
 
   bool _webuntisSame = true;
-  bool _bbbSame = true;
   bool _portalSame = true;
   bool _securitySame = true;
 
@@ -80,7 +79,6 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
       _webuntisPassword.text = c.webuntisPassword ?? '';
       _webuntisSame = c.webuntisPassword == null;
       _bbbPassword.text = c.bbbPassword ?? '';
-      _bbbSame = c.bbbPassword == null;
       _portalUser.text = c.schulportalUsername ?? '';
       _portalPassword.text = c.schulportalPassword ?? '';
       _portalSame = c.schulportalPassword == null;
@@ -106,7 +104,7 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
       webuntisPassword: _own(_webuntisSame, _webuntisPassword),
       // Für Schüler:innen gibt es BBB und Schulportal nicht. Vorhandene
       // Werte bleiben trotzdem erhalten, falls die Rolle wieder wechselt.
-      bbbPassword: teacher ? _own(_bbbSame, _bbbPassword) : _loaded.bbbPassword,
+      bbbPassword: teacher ? _own(false, _bbbPassword) : _loaded.bbbPassword,
       schulportalUsername: teacher
           ? _portalUser.text.trim()
           : _loaded.schulportalUsername,
@@ -233,12 +231,14 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
                       FormSection(
                         title: 'BigBlueButton',
                         icon: Icons.videocam_outlined,
+                        subtitle:
+                            'BigBlueButton hat ein eigenes Passwort. Leer '
+                            'lassen, um dich selbst anzumelden.',
                         children: [
-                          SamePasswordField(
-                            same: _bbbSame,
-                            onSameChanged: (v) => setState(() => _bbbSame = v),
+                          PasswordField(
                             controller: _bbbPassword,
                             label: 'BigBlueButton-Passwort',
+                            autofillHints: null,
                           ),
                         ],
                       ),

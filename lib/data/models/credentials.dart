@@ -1,7 +1,8 @@
 /// BBZ Cloud Mobile - Zugangsdaten
 ///
 /// Für die Zusatz-Passwörter gilt: `null` heißt "wie das Hauptpasswort".
-/// So veraltet keine Kopie, wenn sich das Hauptpasswort ändert.
+/// So veraltet keine Kopie, wenn sich das Hauptpasswort ändert. Ausnahme ist
+/// BigBlueButton: Dort gibt es ein eigenes Konto mit eigenem Passwort.
 library;
 
 class Credentials {
@@ -25,7 +26,9 @@ class Credentials {
   /// Verschlüsselungskennwort des Chats. `null` = Hauptpasswort.
   final String? securityPassword;
 
-  /// BigBlueButton. `null` = Hauptpasswort.
+  /// BigBlueButton (eigenes Konto, wie in der Desktop-App). Ohne dieses
+  /// Passwort keine automatische Anmeldung – das Schulpasswort wird dort
+  /// abgelehnt.
   final String? bbbPassword;
 
   /// WebUntis-Benutzername (Lehrkräfte: Kürzel). Ohne Benutzernamen keine
@@ -46,11 +49,11 @@ class Credentials {
   bool get hasAllCredentials => _has(email) && _has(password);
 
   String? get effectiveSecurityPassword => _or(securityPassword, password);
-  String? get effectiveBbbPassword => _or(bbbPassword, password);
   String? get effectiveWebuntisPassword => _or(webuntisPassword, password);
   String? get effectiveSchulportalPassword =>
       _or(schulportalPassword, password);
 
+  bool get hasBbbLogin => _has(email) && _has(bbbPassword);
   bool get hasWebuntisLogin =>
       _has(webuntisUsername) && _has(effectiveWebuntisPassword);
   bool get hasSchulportalLogin =>
