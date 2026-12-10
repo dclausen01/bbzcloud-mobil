@@ -48,9 +48,10 @@ eine neue, einfachere Bedienung.
   BBB-Passwort gleich mit eintragen
 - iOS: Seiten wie TaskCards und Nextcloud waren breiter als der
   Bildschirm; der Zoom vergrößert dort jetzt nur noch die Schrift
-- WebUntis: Der Stundenplan sprang beim Hochscrollen zurück. Die App
-  vergrößert WebUntis nicht mehr extra (WebUntis passt sich selbst ans
-  Handy an); die Schrift folgt dem Zoom unter „Mehr“
+- WebUntis: Der Stundenplan sprang beim Hochscrollen zurück, und rechts
+  war die Seite abgeschnitten. Auf dem Handy zeigt die App WebUntis jetzt
+  in 600 Pixeln Breite: Desktop-Ansicht mit Seitenleiste, gut lesbar, ohne
+  CSS-Zoom
 - iOS: App-Symbol ohne Transparenz (sonst lehnt Apple den Upload ab)
 
 ### Technisch
