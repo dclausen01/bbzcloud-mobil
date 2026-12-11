@@ -46,10 +46,11 @@ class AppScreen extends ConsumerStatefulWidget {
   final bool handlesBack;
   final IconData closeIcon;
 
-  /// Tablet: Menüpunkt „Bildschirm teilen …“.
+  /// Tablet: Knopf und Menüpunkt „Bildschirm teilen …“.
   final VoidCallback? onSplit;
 
-  /// Steht die App im geteilten Bildschirm: Menüpunkt „Teilung beenden“.
+  /// Steht die App im geteilten Bildschirm: Knopf und Menüpunkt „Teilung
+  /// beenden“.
   final VoidCallback? onEndSplit;
 
   /// Öffnet eine beliebige Seite (Links aus dem Chat, OnlyOffice, neue
@@ -187,6 +188,19 @@ class _AppScreenState extends ConsumerState<AppScreen> {
                       value: download > 0 ? download : null,
                     ),
                   ),
+                ),
+              // Tablet: Teilen direkt erreichbar, nicht nur im Menü.
+              if (widget.onSplit != null)
+                IconButton(
+                  icon: const Icon(Icons.vertical_split_outlined),
+                  tooltip: 'Bildschirm teilen',
+                  onPressed: widget.onSplit,
+                )
+              else if (widget.onEndSplit != null)
+                IconButton(
+                  icon: const Icon(Icons.fullscreen),
+                  tooltip: 'Teilung beenden',
+                  onPressed: widget.onEndSplit,
                 ),
               IconButton(
                 icon: const Icon(Icons.refresh),

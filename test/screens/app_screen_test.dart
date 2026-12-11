@@ -109,4 +109,46 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(ended, 1);
   });
+
+  testWidgets('Knopf in der Kopfleiste: teilen bzw. Teilung beenden', (
+    tester,
+  ) async {
+    var split = 0;
+    var ended = 0;
+    final controller = AppWebViewController.forUrl('https://example.org/');
+    addTearDown(controller.dispose);
+
+    Future<void> show({VoidCallback? onSplit, VoidCallback? onEndSplit}) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            key: UniqueKey(),
+            home: AppScreen(
+              controller: controller,
+              ownsController: false,
+              handlesBack: false,
+              onSplit: onSplit,
+              onEndSplit: onEndSplit,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await show();
+    expect(find.byTooltip('Bildschirm teilen'), findsNothing);
+    expect(find.byTooltip('Teilung beenden'), findsNothing);
+
+    await show(onSplit: () => split++);
+    expect(find.byTooltip('Teilung beenden'), findsNothing);
+    await tester.tap(find.byTooltip('Bildschirm teilen'));
+    expect(split, 1);
+
+    await show(onEndSplit: () => ended++);
+    expect(find.byTooltip('Bildschirm teilen'), findsNothing);
+    await tester.tap(find.byTooltip('Teilung beenden'));
+    expect(ended, 1);
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

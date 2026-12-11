@@ -152,4 +152,49 @@ void main() {
     expect(home.isSplit, isFalse, reason: 'auf schmalen Geräten beendet');
     expect(find.byKey(const ValueKey('split-divider')), findsNothing);
   });
+
+  group('Menü (⋮) bleibt offen', () {
+    Future<void> openMenuIn(WidgetTester tester, String key) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byIcon(Icons.more_vert),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('Tablet, eine App', (tester) async {
+      final home = await pumpShell(tester, const Size(1180, 820));
+      home.openApp(app('webuntis'));
+      await tester.pump();
+      await openMenuIn(tester, 'app-webuntis');
+      expect(find.text('Bildschirm teilen …'), findsOneWidget);
+    });
+
+    testWidgets('geteilt, rechte Hälfte (Fokus wechselt)', (tester) async {
+      final home = await pumpShell(tester, const Size(1180, 820));
+      home.openApp(app('webuntis'));
+      home.showBeside('webuntis');
+      home.openApp(app('moodle'));
+      home.focusPane(SplitPane.primary);
+      await tester.pump();
+      await openMenuIn(tester, 'app-webuntis');
+      expect(home.focusedPane, SplitPane.secondary);
+      expect(find.text('Teilung beenden'), findsOneWidget);
+    });
+
+    testWidgets('geteilt, linke Hälfte (Fokus wechselt)', (tester) async {
+      final home = await pumpShell(tester, const Size(1180, 820));
+      home.openApp(app('webuntis'));
+      home.showBeside('webuntis');
+      home.openApp(app('moodle'));
+      home.focusPane(SplitPane.secondary);
+      await tester.pump();
+      await openMenuIn(tester, 'app-moodle');
+      expect(home.focusedPane, SplitPane.primary);
+      expect(find.text('Teilung beenden'), findsOneWidget);
+    });
+  });
 }

@@ -619,6 +619,9 @@ class _Rail extends ConsumerWidget {
         onDestinationSelected: (i) => onSelect(HomeTab.values[i]),
         labelType: NavigationRailLabelType.all,
         groupAlignment: -1,
+        // Chat nicht ganz oben an den Rand: rund 50 Punkte Luft (mit dem
+        // Abstand, den die Leiste nach [leading] selbst einfügt).
+        leading: const SizedBox(height: 42),
         destinations: [
           for (final d in _destinations)
             NavigationRailDestination(
