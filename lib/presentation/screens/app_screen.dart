@@ -85,8 +85,20 @@ class _AppScreenState extends ConsumerState<AppScreen> {
   void _close() {
     if (widget.onClose != null) {
       widget.onClose!();
+      return;
+    }
+    // Nicht `maybePop`: Das landet in unserem eigenen PopScope
+    // (`canPop: false`) und damit wieder in [_onBack]. Das Kreuz blätterte
+    // dann nur zurück (bei Anmeldeseiten sah das aus wie „nichts passiert“)
+    // oder lief ohne Verlauf im Kreis.
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    final navigator = Navigator.of(context);
+    if (route.isCurrent) {
+      navigator.pop();
     } else {
-      Navigator.of(context).maybePop();
+      // Z. B. window.close() eines Fensters, über dem noch ein weiteres liegt.
+      navigator.removeRoute(route);
     }
   }
 

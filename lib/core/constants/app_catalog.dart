@@ -37,6 +37,9 @@ enum LoginKind {
   bbb,
   outlook,
   nextcloud,
+
+  /// Nur das ADFS-Formular mit Schul-E-Mail und Schulpasswort (Handbuch).
+  adfs,
   wiki,
   notenapp,
   schulportal,
@@ -264,6 +267,9 @@ class AppCatalog {
       color: Color(0xFF455A64),
       description: 'Prozesshandbuch',
       section: AppSection.more,
+      // Liegt hinter dem ADFS-Anwendungsproxy wie Outlook.
+      login: LoginKind.adfs,
+      loginDomains: kBbzDomains,
     ),
     AppDefinition(
       id: 'cryptpad',

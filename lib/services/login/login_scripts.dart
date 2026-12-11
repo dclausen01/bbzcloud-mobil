@@ -53,6 +53,8 @@ class LoginScripts {
       case LoginKind.outlook:
       case LoginKind.nextcloud:
         (user, pass, body) = (c.email, c.password, _adfsApps);
+      case LoginKind.adfs:
+        (user, pass, body) = (c.email, c.password, _adfsOnly);
       case LoginKind.bbb:
         (user, pass, body) = (c.email, c.bbbPassword, _bbb);
       case LoginKind.wiki:
@@ -82,7 +84,10 @@ class LoginScripts {
   /// Wie viele erfolglose Anmeldungen erlaubt sind. Mehrstufige Abläufe
   /// (ADFS) und WebUntis haben eigene Fehlererkennung, die anderen nicht.
   static int maxSubmits(LoginKind kind) => switch (kind) {
-    LoginKind.outlook || LoginKind.nextcloud || LoginKind.webuntis => 5,
+    LoginKind.outlook ||
+    LoginKind.nextcloud ||
+    LoginKind.adfs ||
+    LoginKind.webuntis => 5,
     _ => 3,
   };
 
@@ -111,7 +116,7 @@ const typing = () => {
 if (typing()) return 'busy';
 ''';
 
-  /// ADFS-Formular (Outlook, Nextcloud) und "Angemeldet bleiben?".
+  /// ADFS-Formular (Outlook, Nextcloud, Handbuch) und "Angemeldet bleiben?".
   static const String _adfs = r'''
 const adfs = () => {
   const user = q('#userNameInput'), pass = q('#passwordInput'), btn = q('#submitButton');
@@ -147,6 +152,14 @@ const saml = q('a[href*="user_saml/saml/login"]') ||
 if (saml) { saml.click(); return 'step'; }
 return 'none';
 '''}
+''';
+
+  /// Nur ADFS (Handbuch hinter dem ADFS-Anwendungsproxy).
+  static const String _adfsOnly =
+      '''
+$_prelude
+$_adfs
+return adfs() || 'none';
 ''';
 
   static const String _moodle =
