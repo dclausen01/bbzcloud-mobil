@@ -10,7 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:bbzcloud_mobil/core/utils/menu_diagnostics.dart';
 import 'package:bbzcloud_mobil/core/utils/web_url_utils.dart';
 import 'package:bbzcloud_mobil/presentation/screens/credentials_screen.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/app_webview.dart';
@@ -88,7 +87,6 @@ class _AppScreenState extends ConsumerState<AppScreen> {
 
   @override
   void dispose() {
-    MenuDiagnostics.log('AppScreen weg (${c.id})');
     if (widget.ownsController) c.dispose();
     super.dispose();
   }
@@ -213,12 +211,7 @@ class _AppScreenState extends ConsumerState<AppScreen> {
                 // Unter dem Knopf, nicht darüber: Dann liegt kein Eintrag
                 // unter dem Finger, der gerade den Knopf angetippt hat.
                 position: PopupMenuPosition.under,
-                onOpened: () => MenuDiagnostics.log('Menü auf (${c.id})'),
-                onCanceled: () => MenuDiagnostics.log('Menü: onCanceled'),
-                onSelected: (action) {
-                  MenuDiagnostics.log('Menü: Auswahl ${action.name}');
-                  _menu(action);
-                },
+                onSelected: _menu,
                 itemBuilder: (_) => [
                   PopupMenuItem(
                     value: _MenuAction.forward,

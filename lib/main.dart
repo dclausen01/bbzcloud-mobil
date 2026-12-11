@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bbzcloud_mobil/core/constants/app_strings.dart';
 import 'package:bbzcloud_mobil/core/theme/app_theme.dart';
 import 'package:bbzcloud_mobil/core/utils/global_keys.dart';
-import 'package:bbzcloud_mobil/core/utils/menu_diagnostics.dart';
 import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/data/services/database_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
@@ -59,9 +58,6 @@ void main() async {
     debugPrint('NotificationService init failed: $e');
   }
 
-  // VORÜBERGEHEND: Fehlersuche „Menü geht sofort zu“ (nur Release).
-  MenuDiagnostics.instance.install();
-
   runApp(
     UncontrolledProviderScope(container: container, child: const BBZCloudApp()),
   );
@@ -108,9 +104,6 @@ class BBZCloudApp extends ConsumerWidget {
       // Für Meldungen, die eine Seite überleben (z. B. ein Download, der
       // fertig wird, nachdem die App-Seite geschlossen wurde).
       scaffoldMessengerKey: rootScaffoldMessengerKey,
-      navigatorObservers: [
-        if (MenuDiagnostics.enabled) MenuDiagnostics.instance,
-      ],
 
       // Localization
       locale: const Locale('de', 'DE'),
