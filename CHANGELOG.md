@@ -44,9 +44,6 @@ eine neue, einfachere Bedienung.
 - Statusleiste passt sich dem Design an
 
 ### Behoben
-- Menü (⋮) öffnet unter dem Knopf. Vorher lag „Vorwärts“ unter dem
-  Finger: Bei WebUntis und Handbuch sprang die Seite dann manchmal weiter
-  und das Menü war sofort wieder zu
 - Aufgaben gingen beim Umsortieren mit aktivem Filter verloren
 - Heute fällige Aufgaben wurden als überfällig angezeigt
 - „Alle Daten löschen“ blieb am Ladekreis hängen

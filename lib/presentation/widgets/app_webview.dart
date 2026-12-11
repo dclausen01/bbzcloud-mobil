@@ -26,6 +26,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:bbzcloud_mobil/core/constants/app_catalog.dart';
 import 'package:bbzcloud_mobil/core/utils/app_logger.dart';
+import 'package:bbzcloud_mobil/core/utils/menu_diagnostics.dart';
 import 'package:bbzcloud_mobil/core/utils/web_url_utils.dart';
 import 'package:bbzcloud_mobil/data/models/launcher_app.dart';
 import 'package:bbzcloud_mobil/data/services/credential_service.dart';
@@ -271,6 +272,7 @@ class _AppWebViewState extends ConsumerState<AppWebView>
   void initState() {
     super.initState();
     _desktopUa = c.desktopUserAgent;
+    MenuDiagnostics.log('WebView neu (${c.id})');
     WidgetsBinding.instance.addObserver(this);
     c.loginGuard?.addListener(_onGuardChanged);
   }
@@ -287,6 +289,7 @@ class _AppWebViewState extends ConsumerState<AppWebView>
 
   @override
   void dispose() {
+    MenuDiagnostics.log('WebView weg (${c.id})');
     WidgetsBinding.instance.removeObserver(this);
     c.loginGuard?.removeListener(_onGuardChanged);
     _loginDebounce?.cancel();
@@ -310,6 +313,7 @@ class _AppWebViewState extends ConsumerState<AppWebView>
 
   /// Wieder sichtbar: nach langer Pause neu laden, sonst Anmeldung prüfen.
   void _onShown() {
+    MenuDiagnostics.log('${c.id}: wieder sichtbar');
     final since = c.hiddenSince;
     c.hiddenSince = null;
     final limit = def?.reloadAfterIdle;
@@ -442,6 +446,7 @@ class _AppWebViewState extends ConsumerState<AppWebView>
         return LoginOutcome.error;
       }
       final outcome = LoginOutcome.parse(result?.value);
+      MenuDiagnostics.log('${c.id}: Anmeldeskript → ${outcome.name}');
       if (outcome != LoginOutcome.none && outcome != LoginOutcome.busy) {
         logger.info('${c.id}: Anmeldung → ${outcome.name} (${hostOf(url)})');
       }
@@ -620,6 +625,7 @@ class _AppWebViewState extends ConsumerState<AppWebView>
   void _recreate(String reason) {
     logger.warning('${c.id}: Renderer beendet ($reason) – neu aufbauen');
     if (!mounted) return;
+    MenuDiagnostics.log('${c.id}: WebView neu aufbauen ($reason)');
     c._web = null;
     setState(() {
       _epoch++;
@@ -658,13 +664,17 @@ class _AppWebViewState extends ConsumerState<AppWebView>
               ),
           ]),
           onWebViewCreated: (web) => c._web = web,
-          onLoadStart: (_, url) => c._update(() {
-            c._url = url?.toString() ?? c._url;
-            c._progress = 0.05;
-            c._error = null;
-          }),
+          onLoadStart: (_, url) {
+            MenuDiagnostics.log('${c.id}: Laden ${hostOf(url?.toString())}');
+            c._update(() {
+              c._url = url?.toString() ?? c._url;
+              c._progress = 0.05;
+              c._error = null;
+            });
+          },
           onProgressChanged: (_, p) => c._update(() => c._progress = p / 100),
           onLoadStop: (_, url) {
+            MenuDiagnostics.log('${c.id}: geladen ${hostOf(url?.toString())}');
             c._update(() {
               c._url = url?.toString() ?? c._url;
               c._progress = 1;
@@ -677,7 +687,10 @@ class _AppWebViewState extends ConsumerState<AppWebView>
             }
             _scheduleLogin(const Duration(milliseconds: 250));
           },
-          onUpdateVisitedHistory: (_, url, __) {
+          onUpdateVisitedHistory: (_, url, reload) {
+            MenuDiagnostics.log(
+              '${c.id}: Verlauf ${hostOf(url?.toString())} reload=$reload',
+            );
             if (url != null) c._update(() => c._url = url.toString());
             c._refreshHistory();
             // Single-Page-Apps (BBB, WebUntis) navigieren ohne neuen Ladevorgang.
@@ -698,6 +711,7 @@ class _AppWebViewState extends ConsumerState<AppWebView>
           onRenderProcessGone: (_, detail) =>
               _recreate('didCrash=${detail.didCrash}'),
           onWebContentProcessDidTerminate: (web) {
+            MenuDiagnostics.log('${c.id}: WebContent-Prozess beendet');
             logger.warning('${c.id}: WebContent-Prozess beendet – neu laden');
             web.reload();
           },

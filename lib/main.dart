@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bbzcloud_mobil/core/constants/app_strings.dart';
 import 'package:bbzcloud_mobil/core/theme/app_theme.dart';
 import 'package:bbzcloud_mobil/core/utils/global_keys.dart';
+import 'package:bbzcloud_mobil/core/utils/menu_diagnostics.dart';
 import 'package:bbzcloud_mobil/data/services/credential_service.dart';
 import 'package:bbzcloud_mobil/data/services/database_service.dart';
 import 'package:bbzcloud_mobil/presentation/providers/settings_provider.dart';
@@ -27,14 +28,16 @@ void main() async {
   // safe-area-bottom). Ohne diesen Aufruf liegen die Systembars ueber
   // der WebView und env() ist 0 -> Layout-Konflikte.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    systemNavigationBarColor: Colors.transparent,
-    systemNavigationBarDividerColor: Colors.transparent,
-    // Status-Bar-Icons werden gleich vom Theme dynamisch gesetzt -
-    // wir nehmen hier light als Default fuer den initialen Frame.
-    statusBarIconBrightness: Brightness.dark,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      // Status-Bar-Icons werden gleich vom Theme dynamisch gesetzt -
+      // wir nehmen hier light als Default fuer den initialen Frame.
+      statusBarIconBrightness: Brightness.dark,
+    ),
+  );
 
   // Initialize database before starting the app.
   try {
@@ -56,11 +59,11 @@ void main() async {
     debugPrint('NotificationService init failed: $e');
   }
 
+  // VORÜBERGEHEND: Fehlersuche „Menü geht sofort zu“ (nur Release).
+  MenuDiagnostics.instance.install();
+
   runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const BBZCloudApp(),
-    ),
+    UncontrolledProviderScope(container: container, child: const BBZCloudApp()),
   );
 }
 
@@ -105,13 +108,13 @@ class BBZCloudApp extends ConsumerWidget {
       // Für Meldungen, die eine Seite überleben (z. B. ein Download, der
       // fertig wird, nachdem die App-Seite geschlossen wurde).
       scaffoldMessengerKey: rootScaffoldMessengerKey,
+      navigatorObservers: [
+        if (MenuDiagnostics.enabled) MenuDiagnostics.instance,
+      ],
 
       // Localization
       locale: const Locale('de', 'DE'),
-      supportedLocales: const [
-        Locale('de', 'DE'),
-        Locale('en', 'US'),
-      ],
+      supportedLocales: const [Locale('de', 'DE'), Locale('en', 'US')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -130,11 +133,8 @@ class BBZCloudApp extends ConsumerWidget {
         data: (settings) => settings.isFirstLaunch
             ? const OnboardingScreen()
             : const HomeShell(),
-        loading: () => const Scaffold(
-          body: Center(
-            child: CircularProgressIndicator(),
-          ),
-        ),
+        loading: () =>
+            const Scaffold(body: Center(child: CircularProgressIndicator())),
         error: (error, stack) => Scaffold(
           body: Center(
             child: Column(

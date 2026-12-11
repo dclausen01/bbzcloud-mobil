@@ -350,20 +350,27 @@ class _ShellState extends ConsumerState<_Shell> {
     return Positioned.fromRect(
       key: key,
       rect: rect,
-      child: MediaQuery.removePadding(
-        context: context,
-        removeLeft: rect.left > 0,
-        removeTop: rect.top > 0,
-        removeRight: rect.right < area.width,
-        removeBottom: rect.bottom < area.height,
-        child: Offstage(
-          offstage: !visible,
-          child: TickerMode(
-            enabled: visible,
-            child: Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: onFocus == null ? null : (_) => onFocus(),
-              child: child,
+      // Die Ränder von hier unten nehmen, nicht vom Kontext der Shell: Der
+      // Scaffold hat den Platz für die Tastatur schon abgezogen. Von oben
+      // genommen kam er zurück, die App-Seite zog ihn ein zweites Mal ab,
+      // und im Querformat auf dem iPad blieb der Seite keine Höhe mehr – die
+      // Tastatur ging sofort wieder zu.
+      child: Builder(
+        builder: (context) => MediaQuery.removePadding(
+          context: context,
+          removeLeft: rect.left > 0,
+          removeTop: rect.top > 0,
+          removeRight: rect.right < area.width,
+          removeBottom: rect.bottom < area.height,
+          child: Offstage(
+            offstage: !visible,
+            child: TickerMode(
+              enabled: visible,
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: onFocus == null ? null : (_) => onFocus(),
+                child: child,
+              ),
             ),
           ),
         ),
@@ -619,9 +626,6 @@ class _Rail extends ConsumerWidget {
         onDestinationSelected: (i) => onSelect(HomeTab.values[i]),
         labelType: NavigationRailLabelType.all,
         groupAlignment: -1,
-        // Chat nicht ganz oben an den Rand: rund 50 Punkte Luft (mit dem
-        // Abstand, den die Leiste nach [leading] selbst einfügt).
-        leading: const SizedBox(height: 42),
         destinations: [
           for (final d in _destinations)
             NavigationRailDestination(

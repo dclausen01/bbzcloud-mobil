@@ -5,12 +5,12 @@
 /// automatische Anmeldung gestoppt wurde.
 library;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:bbzcloud_mobil/core/utils/menu_diagnostics.dart';
 import 'package:bbzcloud_mobil/core/utils/web_url_utils.dart';
 import 'package:bbzcloud_mobil/presentation/screens/credentials_screen.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/app_webview.dart';
@@ -87,25 +87,9 @@ class _AppScreenState extends ConsumerState<AppScreen> {
   AppWebViewController get c => widget.controller;
 
   /// Wann das Menü (⋮) aufging – für den vorübergehenden Test-Hinweis.
-  DateTime? _menuOpenedAt;
-
-  /// VORÜBERGEHEND (Fehlersuche iPad): Geht das Menü in der ersten Sekunde
-  /// wieder zu, kurz anzeigen, ob etwas ausgewählt wurde und was. Nur in
-  /// TestFlight-/Store-Builds, nicht in Tests. Wieder entfernen, sobald
-  /// geklärt.
-  void _menuClosed(String what) {
-    final opened = _menuOpenedAt;
-    _menuOpenedAt = null;
-    if (!kReleaseMode || opened == null || !mounted) return;
-    final ms = DateTime.now().difference(opened).inMilliseconds;
-    if (ms >= 1000) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Test: Menü nach $ms ms zu – $what')),
-    );
-  }
-
   @override
   void dispose() {
+    MenuDiagnostics.log('AppScreen weg (${c.id})');
     if (widget.ownsController) c.dispose();
     super.dispose();
   }
@@ -227,17 +211,13 @@ class _AppScreenState extends ConsumerState<AppScreen> {
                 onPressed: c.reload,
               ),
               PopupMenuButton<_MenuAction>(
-                // Unter dem Knopf, nicht darüber: Sonst liegt der erste
-                // Eintrag („Vorwärts“) genau unter dem Finger, und eine
-                // zweite Berührung direkt nach dem Antippen löste ihn aus.
-                // In Apps mit Anmelde-Weiterleitungen (WebUntis, Handbuch)
-                // gibt es Vorwärts-Verlauf: Die Seite sprang weiter, das
-                // Menü war sofort wieder zu.
+                // Unter dem Knopf, nicht darüber: Dann liegt kein Eintrag
+                // unter dem Finger, der gerade den Knopf angetippt hat.
                 position: PopupMenuPosition.under,
-                onOpened: () => _menuOpenedAt = DateTime.now(),
-                onCanceled: () => _menuClosed('ohne Auswahl'),
+                onOpened: () => MenuDiagnostics.log('Menü auf (${c.id})'),
+                onCanceled: () => MenuDiagnostics.log('Menü: onCanceled'),
                 onSelected: (action) {
-                  _menuClosed('Auswahl: ${action.name}');
+                  MenuDiagnostics.log('Menü: Auswahl ${action.name}');
                   _menu(action);
                 },
                 itemBuilder: (_) => [

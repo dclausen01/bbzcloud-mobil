@@ -14,6 +14,7 @@ import 'package:bbzcloud_mobil/presentation/providers/todo_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
 import 'package:bbzcloud_mobil/presentation/screens/home_shell.dart';
+import 'package:bbzcloud_mobil/presentation/widgets/app_webview.dart';
 
 /// Ersetzt die native WebView durch eine farbige Fläche.
 class _FakeWebViewPlatform extends InAppWebViewPlatform {
@@ -196,5 +197,28 @@ void main() {
       expect(home.focusedPane, SplitPane.primary);
       expect(find.text('Teilung beenden'), findsOneWidget);
     });
+  });
+
+  testWidgets('Tastatur: App-Seite zieht sie nicht ein zweites Mal ab', (
+    tester,
+  ) async {
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    final home = await pumpShell(tester, const Size(1180, 820));
+    home.openApp(app('webuntis'));
+    await tester.pump();
+
+    final screen = find.byType(AppScreen);
+    expect(
+      MediaQuery.viewInsetsOf(tester.element(screen)).bottom,
+      0,
+      reason: 'die Shell hat den Platz für die Tastatur schon abgezogen',
+    );
+    // Die Seite bekommt alles bis zur Tastatur (abzüglich Kopfleiste).
+    final page = tester.getRect(
+      find.descendant(of: screen, matching: find.byType(AppWebView)),
+    );
+    expect(page.bottom, 820 - 300);
+    expect(page.height, greaterThan(400));
   });
 }
