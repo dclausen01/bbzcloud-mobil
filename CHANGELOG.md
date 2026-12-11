@@ -72,7 +72,8 @@ eine neue, einfachere Bedienung.
 - iOS: App-Name „BBZ Cloud“, keine Ausnahme mehr für unverschlüsselte
   Verbindungen
 - iOS-Build in GitHub Actions, Upload zu TestFlight
-- iOS: mindestens iOS 15 (bisher 13), wie Apple es ab April 2027 verlangt
+- iOS: mindestens iOS 15 (bisher 13) und Build mit Xcode 27, wie Apple es
+  ab April 2027 verlangt
 - Firebase entfernt; die App braucht keine Google-Dienste mehr
 
 ### Entfernt

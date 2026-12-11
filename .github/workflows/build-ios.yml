@@ -15,13 +15,15 @@ on:
     inputs:
       runner:
         description: >-
-          macOS-Runner. Standard ist der Intel-Mac, weil GitHub Apple-Silicon-
-          Macs oft gar nicht zuteilt („not acquired by Runner“).
+          macOS-Runner. Standard ist xcode-27 (Apple Silicon mit Xcode 27,
+          das Apple ab April 2027 verlangt). Teilt GitHub keinen Rechner zu
+          („not acquired by Runner“), den Intel-Mac nehmen – der baut aber
+          nur mit Xcode 26.
         type: choice
-        default: macos-26-intel
+        default: xcode-27
         options:
-          - macos-26-intel
           - xcode-27
+          - macos-26-intel
           - macos-latest
 
 concurrency:
@@ -34,10 +36,9 @@ permissions:
 jobs:
   build:
     name: Build iOS
-    # Intel-Mac, solange GitHub ihn anbietet: Apple-Silicon-Runner bekamen
-    # wiederholt keinen Rechner. Wenn das Intel-Image wegfällt, hier und
-    # oben bei `runner` auf macos-latest zurückstellen.
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    # Xcode 27 gibt es bei GitHub nur auf Apple Silicon unter `xcode-27`.
+    # Der Intel-Mac bleibt als Ausweg, falls dort kein Rechner frei ist.
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 60
     env:
       HAS_SIGNING: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8_BASE64 != '' && secrets.IOS_DIST_CERT_P12_BASE64 != '' && secrets.APPLE_TEAM_ID != '' }}
