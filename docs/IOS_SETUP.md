@@ -24,11 +24,18 @@ Seite „Mehr“ verlinkt sie.
 
 ## Automatischer Build in GitHub Actions
 
-Der Workflow **Build iOS** läuft auf einem Apple-Silicon-Mac von GitHub mit
-Xcode 27 (`xcode-27`). Apple nimmt ab April 2027 nur noch Builds mit dem
-iOS-27-SDK an, und Xcode 27 gibt es bei GitHub nur auf diesem Image. Der
-Intel-Mac (`macos-26-intel`) bleibt beim Start von Hand als Ausweg, baut
-aber nur mit Xcode 26. Dann warnt der Schritt „Xcode-Version prüfen“.
+Der Workflow **Build iOS** läuft auf dem Intel-Mac von GitHub mit Xcode 26
+(`macos-26-intel`).
+
+**Xcode 27 erst nach dem Umstieg auf UIScene.** Mit dem iOS-27-SDK gebaut
+startet eine App unter iOS 27 nur, wenn sie den UIScene-Lebenszyklus nutzt;
+sonst stürzt sie beim Start ab (so geschehen bei den Builds 59–61). Die App
+hat ihn noch nicht (kein `UIApplicationSceneManifest` in
+`ios/Runner/Info.plist`), darum bricht der Schritt „Xcode-Version prüfen“
+mit Xcode 27 ab. Apple nimmt ab April 2027 aber nur noch Builds mit Xcode 27
+an. Bis dahin: Flutter auf 3.41 oder neuer heben (migriert die App beim
+Build auf UIScene), Plugins prüfen und dann den Runner `xcode-27` nehmen –
+Standard und `runs-on` im Workflow umstellen.
 
 | Anlass | Was passiert |
 | --- | --- |
@@ -185,13 +192,14 @@ wählen. Diese Änderung **nicht** committen. Die CI setzt das Signing selbst.
 | Problem | Lösung |
 | --- | --- |
 | „TestFlight übersprungen“ im Lauf | Secrets fehlen, siehe Tabelle oben |
-| Lauf bricht nach 15 Minuten ohne Schritte ab („not acquired by Runner“) | GitHub hat keinen freien Mac dieses Typs. Actions → Build iOS → „Run workflow“ mit `macos-26-intel` starten (nur bis April 2027, danach lehnt Apple Xcode 26 ab) |
+| Lauf bricht nach 15 Minuten ohne Schritte ab („not acquired by Runner“) | GitHub hat keinen freien Mac dieses Typs. Später erneut starten oder in „Run workflow“ einen anderen Runner wählen |
+| App stürzt sofort beim Start ab, nur unter iOS 27 | Mit Xcode 27 gebaut, aber ohne UIScene-Lebenszyklus. Mit `macos-26-intel` bauen, siehe oben |
 | „Could not find app“ | App in App Store Connect anlegen (Bundle-ID prüfen) |
 | „No signing certificate … found“ | `.p12` enthält keinen privaten Schlüssel, oder `IOS_CODE_SIGN_IDENTITY` passt nicht zum Zertifikat |
 | Profil kann nicht angelegt werden | API-Schlüssel mit Zugriff Admin erstellen |
 | „Invalid large app icon … alpha channel“ (90717) | Icons mit `dart run flutter_launcher_icons` neu erzeugen (`remove_alpha_ios: true` steht in `pubspec.yaml`). Die Änderung des Tools an `ios/Runner.xcodeproj/project.pbxproj` nicht committen |
 | „Upload übersprungen – Build schon bei TestFlight“ | `+N` in `pubspec.yaml` erhöhen |
-| Apple meldet, das SDK sei zu alt (ITMS-90725) | Der Workflow nimmt das neueste Xcode auf dem Runner. Mit `xcode-27` bauen; kommt ein neueres Image (z. B. `xcode-28`), Standard und `runs-on` darauf umstellen |
+| Apple meldet, das SDK sei zu alt (ITMS-90725) | Bis April 2027 nur ein Hinweis. Vorher auf UIScene umstellen (siehe oben), dann mit `xcode-27` bauen |
 | „Deployment target too low“ (ITMS-90068) | Mindestversion in `ios/Podfile`, `ios/Runner.xcodeproj/project.pbxproj` (`IPHONEOS_DEPLOYMENT_TARGET`) und `ios/Flutter/AppFrameworkInfo.plist` anheben |
 | E-Mail „ITMS-91053 Missing API declaration“ | `PrivacyInfo.xcprivacy` zum Target Runner hinzufügen und die genannten Gründe eintragen |
 

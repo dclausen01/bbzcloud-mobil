@@ -15,15 +15,14 @@ on:
     inputs:
       runner:
         description: >-
-          macOS-Runner. Standard ist xcode-27 (Apple Silicon mit Xcode 27,
-          das Apple ab April 2027 verlangt). Teilt GitHub keinen Rechner zu
-          („not acquired by Runner“), den Intel-Mac nehmen – der baut aber
-          nur mit Xcode 26.
+          macOS-Runner. Standard ist macos-26-intel (Xcode 26). xcode-27
+          erst nehmen, wenn die App den UIScene-Lebenszyklus hat – sonst
+          startet sie unter iOS 27 nicht (der Lauf bricht dann ab).
         type: choice
-        default: xcode-27
+        default: macos-26-intel
         options:
-          - xcode-27
           - macos-26-intel
+          - xcode-27
           - macos-latest
 
 concurrency:
@@ -36,9 +35,10 @@ permissions:
 jobs:
   build:
     name: Build iOS
-    # Xcode 27 gibt es bei GitHub nur auf Apple Silicon unter `xcode-27`.
-    # Der Intel-Mac bleibt als Ausweg, falls dort kein Rechner frei ist.
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    # Xcode 26, bis die App den UIScene-Lebenszyklus hat (siehe
+    # „Xcode-Version prüfen“). Xcode 27 gibt es bei GitHub nur auf Apple
+    # Silicon unter `xcode-27`.
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
     env:
       HAS_SIGNING: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8_BASE64 != '' && secrets.IOS_DIST_CERT_P12_BASE64 != '' && secrets.APPLE_TEAM_ID != '' }}
@@ -54,14 +54,21 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      # Ab April 2027 nimmt Apple nur noch Builds mit Xcode 27 (iOS-27-SDK)
-      # an. Xcode 27 gibt es bei GitHub nur auf Apple Silicon (`xcode-27`).
+      # Mit dem iOS-27-SDK gebaut startet eine App unter iOS 27 nur mit dem
+      # UIScene-Lebenszyklus – ohne stürzt sie sofort ab (Builds 59–61).
+      # Darum hier abbrechen statt einen toten Build hochzuladen. Ab April
+      # 2027 nimmt Apple aber nur noch Builds mit Xcode 27 an: bis dahin
+      # umstellen (Flutter ab 3.41, siehe docs/IOS_SETUP.md).
       - name: Xcode-Version prüfen
         run: |
           xcodebuild -version
           MAJOR=$(xcodebuild -version | awk 'NR==1 {split($2, v, "."); print v[1]}')
+          if [ "$MAJOR" -ge 27 ] && ! grep -q UIApplicationSceneManifest ios/Runner/Info.plist; then
+            echo "::error title=Xcode $MAJOR ohne UIScene::Mit Xcode $MAJOR gebaut startet die App unter iOS 27 nicht (kein UIApplicationSceneManifest in Info.plist). Mit dem Runner macos-26-intel bauen."
+            exit 1
+          fi
           if [ "$MAJOR" -lt 27 ]; then
-            echo "::warning title=Xcode $MAJOR::Apple verlangt ab April 2027 Xcode 27 (iOS-27-SDK). Diesen Lauf mit dem Runner xcode-27 starten."
+            echo "::warning title=Xcode $MAJOR::Apple verlangt ab April 2027 Xcode 27 (iOS-27-SDK). Vorher den UIScene-Lebenszyklus einbauen."
           fi
 
       - name: Setup Flutter
