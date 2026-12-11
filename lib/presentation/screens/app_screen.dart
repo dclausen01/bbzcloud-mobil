@@ -5,6 +5,7 @@
 /// automatische Anmeldung gestoppt wurde.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -84,6 +85,24 @@ class AppScreen extends ConsumerStatefulWidget {
 
 class _AppScreenState extends ConsumerState<AppScreen> {
   AppWebViewController get c => widget.controller;
+
+  /// Wann das Menü (⋮) aufging – für den vorübergehenden Test-Hinweis.
+  DateTime? _menuOpenedAt;
+
+  /// VORÜBERGEHEND (Fehlersuche iPad): Geht das Menü in der ersten Sekunde
+  /// wieder zu, kurz anzeigen, ob etwas ausgewählt wurde und was. Nur in
+  /// TestFlight-/Store-Builds, nicht in Tests. Wieder entfernen, sobald
+  /// geklärt.
+  void _menuClosed(String what) {
+    final opened = _menuOpenedAt;
+    _menuOpenedAt = null;
+    if (!kReleaseMode || opened == null || !mounted) return;
+    final ms = DateTime.now().difference(opened).inMilliseconds;
+    if (ms >= 1000) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Test: Menü nach $ms ms zu – $what')),
+    );
+  }
 
   @override
   void dispose() {
@@ -208,7 +227,19 @@ class _AppScreenState extends ConsumerState<AppScreen> {
                 onPressed: c.reload,
               ),
               PopupMenuButton<_MenuAction>(
-                onSelected: _menu,
+                // Unter dem Knopf, nicht darüber: Sonst liegt der erste
+                // Eintrag („Vorwärts“) genau unter dem Finger, und eine
+                // zweite Berührung direkt nach dem Antippen löste ihn aus.
+                // In Apps mit Anmelde-Weiterleitungen (WebUntis, Handbuch)
+                // gibt es Vorwärts-Verlauf: Die Seite sprang weiter, das
+                // Menü war sofort wieder zu.
+                position: PopupMenuPosition.under,
+                onOpened: () => _menuOpenedAt = DateTime.now(),
+                onCanceled: () => _menuClosed('ohne Auswahl'),
+                onSelected: (action) {
+                  _menuClosed('Auswahl: ${action.name}');
+                  _menu(action);
+                },
                 itemBuilder: (_) => [
                   PopupMenuItem(
                     value: _MenuAction.forward,

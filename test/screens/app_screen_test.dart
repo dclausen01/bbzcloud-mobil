@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -150,5 +151,42 @@ void main() {
     await tester.tap(find.byTooltip('Teilung beenden'));
     expect(ended, 1);
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('Menü öffnet unter dem Knopf, nichts liegt unter dem Finger', (
+    tester,
+  ) async {
+    final controller = AppWebViewController.forUrl('https://example.org/');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: AppScreen(
+            controller: controller,
+            ownsController: false,
+            handlesBack: false,
+            onQuit: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final button = tester.getRect(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final first = tester.getRect(find.text('Vorwärts'));
+    expect(first.top, greaterThanOrEqualTo(button.bottom));
+    // Eine zweite Berührung an derselben Stelle trifft keinen Eintrag.
+    expect(
+      find.text('Vorwärts').hitTestable(at: Alignment.center),
+      findsOneWidget,
+    );
+    final hit = tester.hitTestOnBinding(button.center);
+    final texts = hit.path
+        .map((e) => e.target)
+        .whereType<RenderParagraph>()
+        .map((p) => p.text.toPlainText());
+    expect(texts, isNot(contains('Vorwärts')));
   });
 }
