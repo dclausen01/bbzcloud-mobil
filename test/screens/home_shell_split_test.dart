@@ -155,6 +155,60 @@ void main() {
     expect(find.byKey(const ValueKey('split-divider')), findsNothing);
   });
 
+  group('Chat: Knopf „Teilen“ in der Leiste', () {
+    final split = find.byKey(const ValueKey('rail-split'));
+
+    testWidgets('holt eine App neben den Chat', (tester) async {
+      final home = await pumpShell(tester, const Size(1180, 820));
+      expect(home.chatVisible, isTrue);
+
+      await tester.tap(split);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Neben dem Chat anzeigen'), findsOneWidget);
+      expect(find.text('Chat'), findsOneWidget, reason: 'nur in der Leiste');
+
+      await tester.tap(find.text('WebUntis'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(home.isSplit, isTrue);
+      expect(home.sideAppId, 'webuntis');
+      expect(
+        home.chatVisible,
+        isTrue,
+        reason: 'Chat bleibt in der ersten Hälfte',
+      );
+      expect(
+        rectOf(tester, 'tab-chat').right,
+        lessThan(rectOf(tester, 'app-webuntis').left),
+      );
+      expect(split, findsNothing, reason: 'schon geteilt');
+    });
+
+    testWidgets('abbrechen ändert nichts', (tester) async {
+      final home = await pumpShell(tester, const Size(1180, 820));
+      await tester.tap(split);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tapAt(const Offset(600, 20));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(home.isSplit, isFalse);
+      expect(home.openApps, isEmpty);
+    });
+
+    testWidgets('nicht in einer App und nicht auf dem Handy', (tester) async {
+      final home = await pumpShell(tester, const Size(1180, 820));
+      home.openApp(app('webuntis'));
+      await tester.pump();
+      expect(split, findsNothing, reason: 'Apps haben den Knopf oben');
+
+      final phone = await pumpShell(tester, const Size(390, 844));
+      expect(phone.chatVisible, isTrue);
+      expect(split, findsNothing);
+    });
+  });
+
   group('Menü (⋮) bleibt offen', () {
     Future<void> openMenuIn(WidgetTester tester, String key) async {
       await tester.tap(

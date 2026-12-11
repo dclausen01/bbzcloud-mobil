@@ -86,7 +86,6 @@ class AppScreen extends ConsumerStatefulWidget {
 class _AppScreenState extends ConsumerState<AppScreen> {
   AppWebViewController get c => widget.controller;
 
-  /// Wann das Menü (⋮) aufging – für den vorübergehenden Test-Hinweis.
   @override
   void dispose() {
     MenuDiagnostics.log('AppScreen weg (${c.id})');
@@ -366,8 +365,10 @@ class _Title extends StatelessWidget {
   }
 }
 
-/// Hinweis, wenn die automatische Anmeldung angehalten wurde.
-class LoginStatusBanner extends StatelessWidget {
+/// Hinweis, wenn die automatische Anmeldung angehalten wurde: eine schmale
+/// Zeile, damit die Seite darunter Platz behält (z. B. zum Anmelden von
+/// Hand). Ausgeblendet bleibt er, bis die Anmeldung wieder läuft.
+class LoginStatusBanner extends StatefulWidget {
   const LoginStatusBanner({
     super.key,
     required this.guard,
@@ -380,70 +381,120 @@ class LoginStatusBanner extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
+  State<LoginStatusBanner> createState() => _LoginStatusBannerState();
+}
+
+class _LoginStatusBannerState extends State<LoginStatusBanner> {
+  bool _dismissed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.guard.addListener(_onGuard);
+  }
+
+  @override
+  void didUpdateWidget(LoginStatusBanner old) {
+    super.didUpdateWidget(old);
+    if (old.guard != widget.guard) {
+      old.guard.removeListener(_onGuard);
+      widget.guard.addListener(_onGuard);
+      _dismissed = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.guard.removeListener(_onGuard);
+    super.dispose();
+  }
+
+  /// Läuft die Anmeldung wieder, zeigt sich der nächste Stopp erneut.
+  void _onGuard() {
+    if (widget.guard.state == LoginGuardState.ready && _dismissed) {
+      _dismissed = false;
+    }
+    setState(() {});
+  }
+
+  void _openCredentials() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const CredentialsScreen()));
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: guard,
-      builder: (context, _) {
-        final state = guard.state;
-        if (state == LoginGuardState.ready) return const SizedBox.shrink();
-        final scheme = Theme.of(context).colorScheme;
-        final text = state == LoginGuardState.rejected
-            ? '$appTitle hat die Anmeldung abgelehnt. Bitte prüfe deine '
-                  'Zugangsdaten – bis dahin meldet sich die App nicht mehr '
-                  'automatisch an.'
-            : 'Automatische Anmeldung bei $appTitle gestoppt: mehrere '
-                  'Versuche blieben ohne Erfolg.';
-        return Material(
-          color: scheme.errorContainer,
-          child: SafeArea(
-            top: false,
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.key_off_outlined,
-                        color: scheme.onErrorContainer,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          text,
-                          style: TextStyle(color: scheme.onErrorContainer),
-                        ),
-                      ),
-                    ],
+    final state = widget.guard.state;
+    if (state == LoginGuardState.ready || _dismissed) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onErrorContainer;
+    final text = state == LoginGuardState.rejected
+        ? '${widget.appTitle} hat die Anmeldung abgelehnt – bitte '
+              'Zugangsdaten prüfen.'
+        : 'Automatische Anmeldung gestoppt: mehrere Versuche ohne Erfolg.';
+    return Material(
+      key: const ValueKey('login-status-banner'),
+      color: theme.colorScheme.errorContainer,
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Breit (Tablet): Knöpfe mit Text. Schmal: nur Symbole.
+            final labels = constraints.maxWidth >= 600;
+            Widget action(IconData icon, String label, VoidCallback onTap) {
+              if (labels) {
+                return TextButton.icon(
+                  onPressed: onTap,
+                  icon: Icon(icon, size: 18),
+                  label: Text(label),
+                  style: TextButton.styleFrom(
+                    foregroundColor: color,
+                    visualDensity: VisualDensity.compact,
                   ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Wrap(
-                      children: [
-                        TextButton(
-                          onPressed: onRetry,
-                          child: const Text('Erneut versuchen'),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const CredentialsScreen(),
-                            ),
-                          ),
-                          child: const Text('Zugangsdaten'),
-                        ),
-                      ],
+                );
+              }
+              return IconButton(
+                onPressed: onTap,
+                icon: Icon(icon, size: 20),
+                tooltip: label,
+                color: color,
+                visualDensity: VisualDensity.compact,
+              );
+            }
+
+            return Padding(
+              padding: const EdgeInsets.only(left: 12, right: 4),
+              child: Row(
+                children: [
+                  Icon(Icons.key_off_outlined, size: 18, color: color),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(color: color),
                     ),
+                  ),
+                  action(Icons.refresh, 'Erneut versuchen', widget.onRetry),
+                  action(Icons.key_outlined, 'Zugangsdaten', _openCredentials),
+                  IconButton(
+                    onPressed: () => setState(() => _dismissed = true),
+                    icon: const Icon(Icons.close, size: 20),
+                    tooltip: 'Ausblenden',
+                    color: color,
+                    visualDensity: VisualDensity.compact,
                   ),
                 ],
               ),
-            ),
-          ),
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 }

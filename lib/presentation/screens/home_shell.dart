@@ -111,21 +111,57 @@ class _ShellState extends ConsumerState<_Shell> {
     }
   }
 
-  /// „Bildschirm teilen …“: [current] kommt in die zweite Hälfte, in die
-  /// erste der Chat oder die gewählte App.
+  /// „Bildschirm teilen …“ aus einer App: [current] kommt in die zweite
+  /// Hälfte, in die erste der Chat oder die gewählte App.
   Future<void> _pickPartner(AppWebViewController current) async {
+    final choice = await _chooseForSplit(
+      title: 'Neben ${current.title} anzeigen',
+      hint:
+          'Erscheint links (im Hochformat oben). Den Trenner kannst du '
+          'verschieben; ganz an den Rand gezogen beendet er die Teilung.',
+      excludeId: current.id,
+      offerChat: true,
+    );
+    if (choice == null || !mounted) return;
+    final home = ref.read(homeControllerProvider);
+    final partner = choice.app;
+    home.showBeside(current.id, tab: partner == null ? HomeTab.chat : null);
+    if (partner != null) home.openApp(partner);
+  }
+
+  /// „Teilen“ im Chat: Der Chat bleibt in der ersten Hälfte, die gewählte
+  /// App kommt in die zweite.
+  Future<void> _pickBesideChat() async {
+    final choice = await _chooseForSplit(
+      title: 'Neben dem Chat anzeigen',
+      hint:
+          'Erscheint rechts (im Hochformat unten). Den Trenner kannst du '
+          'verschieben; ganz an den Rand gezogen beendet er die Teilung.',
+    );
+    final app = choice?.app;
+    if (app == null || !mounted) return;
+    ref.read(homeControllerProvider).openBeside(app);
+  }
+
+  /// Auswahl für die andere Hälfte, offene Apps zuerst. `null` heißt
+  /// abgebrochen, `(app: null)` der Chat.
+  Future<({LauncherApp? app})?> _chooseForSplit({
+    required String title,
+    required String hint,
+    String? excludeId,
+    bool offerChat = false,
+  }) {
     final home = ref.read(homeControllerProvider);
     final openIds = {for (final c in home.openApps) c.id};
     final apps = ref
         .read(visibleAppsProvider)
-        .where((a) => a.id != current.id)
+        .where((a) => a.id != excludeId)
         .toList();
-    // Offene Apps zuerst.
     apps.sort(
       (a, b) =>
           (openIds.contains(a.id) ? 0 : 1) - (openIds.contains(b.id) ? 0 : 1),
     );
-    final choice = await showModalBottomSheet<({LauncherApp? app})>(
+    return showModalBottomSheet<({LauncherApp? app})>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -142,21 +178,18 @@ class _ShellState extends ConsumerState<_Shell> {
             children: [
               ListTile(
                 title: Text(
-                  'Neben ${current.title} anzeigen',
+                  title,
                   style: Theme.of(sheetContext).textTheme.titleMedium,
                 ),
-                subtitle: const Text(
-                  'Erscheint links (im Hochformat oben). Den Trenner kannst '
-                  'du verschieben; ganz an den Rand gezogen beendet er die '
-                  'Teilung.',
-                ),
+                subtitle: Text(hint),
               ),
               const Divider(),
-              ListTile(
-                leading: const Icon(Icons.chat_bubble_outline),
-                title: const Text('Chat'),
-                onTap: () => pick(null),
-              ),
+              if (offerChat)
+                ListTile(
+                  leading: const Icon(Icons.chat_bubble_outline),
+                  title: const Text('Chat'),
+                  onTap: () => pick(null),
+                ),
               for (final a in apps)
                 ListTile(
                   leading: AppIcon.of(a, size: 32),
@@ -171,10 +204,6 @@ class _ShellState extends ConsumerState<_Shell> {
         );
       },
     );
-    if (choice == null || !mounted) return;
-    final partner = choice.app;
-    home.showBeside(current.id, tab: partner == null ? HomeTab.chat : null);
-    if (partner != null) home.openApp(partner);
   }
 
   void _endDrag() {
@@ -319,7 +348,14 @@ class _ShellState extends ConsumerState<_Shell> {
         body: wide
             ? Row(
                 children: [
-                  _Rail(home: home, onSelect: _select),
+                  _Rail(
+                    home: home,
+                    onSelect: _select,
+                    // Der Chat hat keine Kopfleiste: Teilen sitzt hier.
+                    onSplitChat: home.chatVisible && !home.isSplit
+                        ? _pickBesideChat
+                        : null,
+                  ),
                   const VerticalDivider(width: 1, thickness: 1),
                   Expanded(key: const ValueKey('content'), child: content),
                 ],
@@ -610,9 +646,12 @@ class _BottomBar extends StatelessWidget {
 }
 
 class _Rail extends ConsumerWidget {
-  const _Rail({required this.home, required this.onSelect});
+  const _Rail({required this.home, required this.onSelect, this.onSplitChat});
   final HomeController home;
   final ValueChanged<HomeTab> onSelect;
+
+  /// Knopf „Teilen“: eine App neben den Chat holen.
+  final VoidCallback? onSplitChat;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -634,21 +673,77 @@ class _Rail extends ConsumerWidget {
               label: Text(d.label),
             ),
         ],
-        // Offene Apps unter den Bereichen (höchstens vier).
-        trailing: open.isEmpty
+        // Unter den Bereichen: „Teilen“ (nur im Chat) und die offenen Apps
+        // (höchstens vier).
+        trailing: open.isEmpty && onSplitChat == null
             ? null
             : Column(
                 children: [
-                  const SizedBox(width: 48, child: Divider(height: 24)),
-                  for (final c in open)
-                    _RailApp(
-                      controller: c,
-                      selected: c.id == foregroundId || c.id == sideId,
-                      onTap: () => home.showApp(c.id),
-                      onClose: () => home.closeApp(c.id),
+                  if (onSplitChat != null) ...[
+                    const SizedBox(width: 48, child: Divider(height: 24)),
+                    _RailAction(
+                      key: const ValueKey('rail-split'),
+                      icon: Icons.vertical_split_outlined,
+                      label: 'Teilen',
+                      tooltip: 'Bildschirm teilen: eine App neben dem Chat',
+                      onTap: onSplitChat!,
                     ),
+                  ],
+                  if (open.isNotEmpty) ...[
+                    const SizedBox(width: 48, child: Divider(height: 24)),
+                    for (final c in open)
+                      _RailApp(
+                        controller: c,
+                        selected: c.id == foregroundId || c.id == sideId,
+                        onTap: () => home.showApp(c.id),
+                        onClose: () => home.closeApp(c.id),
+                      ),
+                  ],
                 ],
               ),
+      ),
+    );
+  }
+}
+
+/// Knopf in der Tablet-Leiste, gestaltet wie ein Bereich.
+class _RailAction extends StatelessWidget {
+  const _RailAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(color: color),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

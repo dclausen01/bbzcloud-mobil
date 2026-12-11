@@ -30,14 +30,16 @@ eine neue, einfachere Bedienung.
   Schulpasswort)
 - Tablet: Bildschirm teilen – Chat und eine App oder zwei Apps
   nebeneinander (im Hochformat übereinander). Start über den Knopf in der
-  Kopfleiste einer App, „Bildschirm teilen …“ im App-Menü oder „Daneben
-  anzeigen“ beim langen Drücken auf eine App; die Grenze lässt sich
-  verschieben, an den Rand gezogen endet die Teilung
+  Kopfleiste einer App, „Bildschirm teilen …“ im App-Menü, „Daneben
+  anzeigen“ beim langen Drücken auf eine App oder im Chat über „Teilen“
+  in der Leiste; die Grenze lässt sich verschieben, an den Rand gezogen
+  endet die Teilung
 
 ### Verbessert
 - Automatische Anmeldung in den Apps zuverlässiger und abgesichert:
   Zugangsdaten nur auf den freigegebenen Seiten, Abbruch nach
-  Fehlversuchen
+  Fehlversuchen. Der Hinweis dazu ist eine schmale Zeile und lässt sich
+  ausblenden
 - Downloads aus Chat und Apps mit richtigem Dateinamen, Fortschritt und
   Öffnen-Knopf
 - Zurück-Taste und -Geste einheitlich (App → Chat → App verlassen)
