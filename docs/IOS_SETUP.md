@@ -24,18 +24,23 @@ Seite „Mehr“ verlinkt sie.
 
 ## Automatischer Build in GitHub Actions
 
-Der Workflow **Build iOS** läuft auf dem Intel-Mac von GitHub mit Xcode 26
-(`macos-26-intel`).
+Der Workflow **Build iOS** läuft auf dem Mac von GitHub mit Xcode 27
+(`xcode-27`, Apple Silicon) und Flutter 3.50. Apple nimmt ab April 2027 nur
+noch Builds mit Xcode 27 an. `macos-26-intel` (Xcode 26) bleibt in „Run
+workflow“ als Rückfall wählbar.
 
-**Xcode 27 erst nach dem Umstieg auf UIScene.** Mit dem iOS-27-SDK gebaut
-startet eine App unter iOS 27 nur, wenn sie den UIScene-Lebenszyklus nutzt;
-sonst stürzt sie beim Start ab (so geschehen bei den Builds 59–61). Die App
-hat ihn noch nicht (kein `UIApplicationSceneManifest` in
-`ios/Runner/Info.plist`), darum bricht der Schritt „Xcode-Version prüfen“
-mit Xcode 27 ab. Apple nimmt ab April 2027 aber nur noch Builds mit Xcode 27
-an. Bis dahin: Flutter auf 3.41 oder neuer heben (migriert die App beim
-Build auf UIScene), Plugins prüfen und dann den Runner `xcode-27` nehmen –
-Standard und `runs-on` im Workflow umstellen.
+**UIScene-Lebenszyklus.** Mit dem iOS-27-SDK gebaut startet eine App unter
+iOS 27 nur, wenn sie Szenen nutzt; sonst stürzt sie beim Start ab (so
+geschehen bei den Builds 59–61). Seit Build 63 hat die App ihn:
+
+- `ios/Runner/Info.plist`: `UIApplicationSceneManifest` mit
+  `FlutterSceneDelegate` und dem Storyboard `Main`
+- `ios/Runner/AppDelegate.swift`: Plugins werden in
+  `didInitializeImplicitFlutterEngine` angemeldet, nicht mehr in
+  `didFinishLaunching` (das Fenster legt jetzt die Szene an)
+
+Fehlt das Manifest wieder, bricht der Schritt „Xcode-Version prüfen“ ab,
+statt eine App hochzuladen, die nicht startet.
 
 | Anlass | Was passiert |
 | --- | --- |
@@ -193,13 +198,13 @@ wählen. Diese Änderung **nicht** committen. Die CI setzt das Signing selbst.
 | --- | --- |
 | „TestFlight übersprungen“ im Lauf | Secrets fehlen, siehe Tabelle oben |
 | Lauf bricht nach 15 Minuten ohne Schritte ab („not acquired by Runner“) | GitHub hat keinen freien Mac dieses Typs. Später erneut starten oder in „Run workflow“ einen anderen Runner wählen |
-| App stürzt sofort beim Start ab, nur unter iOS 27 | Mit Xcode 27 gebaut, aber ohne UIScene-Lebenszyklus. Mit `macos-26-intel` bauen, siehe oben |
+| App stürzt sofort beim Start ab, nur unter iOS 27 | Mit Xcode 27 gebaut, aber ohne UIScene-Lebenszyklus. Manifest und AppDelegate prüfen (siehe oben) oder übergangsweise mit `macos-26-intel` bauen |
 | „Could not find app“ | App in App Store Connect anlegen (Bundle-ID prüfen) |
 | „No signing certificate … found“ | `.p12` enthält keinen privaten Schlüssel, oder `IOS_CODE_SIGN_IDENTITY` passt nicht zum Zertifikat |
 | Profil kann nicht angelegt werden | API-Schlüssel mit Zugriff Admin erstellen |
 | „Invalid large app icon … alpha channel“ (90717) | Icons mit `dart run flutter_launcher_icons` neu erzeugen (`remove_alpha_ios: true` steht in `pubspec.yaml`). Die Änderung des Tools an `ios/Runner.xcodeproj/project.pbxproj` nicht committen |
 | „Upload übersprungen – Build schon bei TestFlight“ | `+N` in `pubspec.yaml` erhöhen |
-| Apple meldet, das SDK sei zu alt (ITMS-90725) | Bis April 2027 nur ein Hinweis. Vorher auf UIScene umstellen (siehe oben), dann mit `xcode-27` bauen |
+| Apple meldet, das SDK sei zu alt (ITMS-90725) | Mit Xcode 26 gebaut (`macos-26-intel`). Mit `xcode-27` bauen |
 | „Deployment target too low“ (ITMS-90068) | Mindestversion in `ios/Podfile`, `ios/Runner.xcodeproj/project.pbxproj` (`IPHONEOS_DEPLOYMENT_TARGET`) und `ios/Flutter/AppFrameworkInfo.plist` anheben |
 | E-Mail „ITMS-91053 Missing API declaration“ | `PrivacyInfo.xcprivacy` zum Target Runner hinzufügen und die genannten Gründe eintragen |
 

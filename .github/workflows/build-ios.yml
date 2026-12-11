@@ -15,14 +15,14 @@ on:
     inputs:
       runner:
         description: >-
-          macOS-Runner. Standard ist macos-26-intel (Xcode 26). xcode-27
-          erst nehmen, wenn die App den UIScene-Lebenszyklus hat – sonst
-          startet sie unter iOS 27 nicht (der Lauf bricht dann ab).
+          macOS-Runner. Standard ist xcode-27 (Xcode 27, Apple Silicon).
+          macos-26-intel (Xcode 26) nur als Rückfall – Apple nimmt ab April
+          2027 keine Builds mit Xcode 26 mehr an.
         type: choice
-        default: macos-26-intel
+        default: xcode-27
         options:
-          - macos-26-intel
           - xcode-27
+          - macos-26-intel
           - macos-latest
 
 concurrency:
@@ -35,10 +35,8 @@ permissions:
 jobs:
   build:
     name: Build iOS
-    # Xcode 26, bis die App den UIScene-Lebenszyklus hat (siehe
-    # „Xcode-Version prüfen“). Xcode 27 gibt es bei GitHub nur auf Apple
-    # Silicon unter `xcode-27`.
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    # Xcode 27 gibt es bei GitHub nur auf Apple Silicon unter `xcode-27`.
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 60
     env:
       HAS_SIGNING: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8_BASE64 != '' && secrets.IOS_DIST_CERT_P12_BASE64 != '' && secrets.APPLE_TEAM_ID != '' }}
@@ -56,9 +54,9 @@ jobs:
 
       # Mit dem iOS-27-SDK gebaut startet eine App unter iOS 27 nur mit dem
       # UIScene-Lebenszyklus – ohne stürzt sie sofort ab (Builds 59–61).
-      # Darum hier abbrechen statt einen toten Build hochzuladen. Ab April
-      # 2027 nimmt Apple aber nur noch Builds mit Xcode 27 an: bis dahin
-      # umstellen (Flutter ab 3.41, siehe docs/IOS_SETUP.md).
+      # Die App hat ihn seit Build 63 (UIApplicationSceneManifest in der
+      # Info.plist). Fehlt er wieder, hier abbrechen statt einen toten Build
+      # hochzuladen.
       - name: Xcode-Version prüfen
         run: |
           xcodebuild -version
@@ -68,13 +66,13 @@ jobs:
             exit 1
           fi
           if [ "$MAJOR" -lt 27 ]; then
-            echo "::warning title=Xcode $MAJOR::Apple verlangt ab April 2027 Xcode 27 (iOS-27-SDK). Vorher den UIScene-Lebenszyklus einbauen."
+            echo "::warning title=Xcode $MAJOR::Apple verlangt ab April 2027 Xcode 27 (iOS-27-SDK). Mit dem Runner xcode-27 bauen."
           fi
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.35.6"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
 

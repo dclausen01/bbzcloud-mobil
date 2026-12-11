@@ -45,8 +45,8 @@ class AppsManageScreen extends ConsumerWidget {
                 ),
               ),
               itemCount: apps.length,
-              onReorder: (oldIndex, newIndex) {
-                if (oldIndex < newIndex) newIndex -= 1;
+              // newIndex ist hier schon um das entfernte Element bereinigt.
+              onReorderItem: (oldIndex, newIndex) {
                 final ids = apps.map((a) => a.id).toList();
                 final moved = ids.removeAt(oldIndex);
                 ids.insert(newIndex, moved);

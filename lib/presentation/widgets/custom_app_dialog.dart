@@ -13,10 +13,7 @@ import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
 class CustomAppDialog extends ConsumerStatefulWidget {
   final CustomApp? existingApp;
 
-  const CustomAppDialog({
-    super.key,
-    this.existingApp,
-  });
+  const CustomAppDialog({super.key, this.existingApp});
 
   @override
   ConsumerState<CustomAppDialog> createState() => _CustomAppDialogState();
@@ -26,7 +23,7 @@ class _CustomAppDialogState extends ConsumerState<CustomAppDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
   late final TextEditingController _urlController;
-  
+
   late Color _selectedColor;
   late IconData _selectedIcon;
   bool _isLoading = false;
@@ -46,23 +43,7 @@ class _CustomAppDialogState extends ConsumerState<CustomAppDialog> {
   ];
 
   // Available icons
-  final List<IconData> _icons = [
-    Icons.language,
-    Icons.cloud,
-    Icons.school,
-    Icons.book,
-    Icons.video_library,
-    Icons.chat,
-    Icons.calendar_today,
-    Icons.assignment,
-    Icons.folder,
-    Icons.dashboard,
-    Icons.science,
-    Icons.calculate,
-    Icons.brush,
-    Icons.music_note,
-    Icons.sports,
-  ];
+  final List<IconData> _icons = kCustomAppIcons;
 
   @override
   void initState() {
@@ -70,9 +51,7 @@ class _CustomAppDialogState extends ConsumerState<CustomAppDialog> {
     _titleController = TextEditingController(
       text: widget.existingApp?.title ?? '',
     );
-    _urlController = TextEditingController(
-      text: widget.existingApp?.url ?? '',
-    );
+    _urlController = TextEditingController(text: widget.existingApp?.url ?? '');
     _selectedColor = widget.existingApp?.color ?? _colors[0];
     _selectedIcon = widget.existingApp?.icon ?? _icons[0];
   }
@@ -276,7 +255,7 @@ class _CustomAppDialogState extends ConsumerState<CustomAppDialog> {
       final userId = userState.value?.id;
 
       final CustomApp app;
-      
+
       if (widget.existingApp != null) {
         // Update existing app
         app = widget.existingApp!.copyWith(
@@ -361,10 +340,10 @@ class _CustomAppDialogState extends ConsumerState<CustomAppDialog> {
 
     if (confirmed == true && widget.existingApp != null) {
       try {
-        await ref.read(customAppsProvider.notifier).deleteApp(
-              widget.existingApp!.id,
-            );
-        
+        await ref
+            .read(customAppsProvider.notifier)
+            .deleteApp(widget.existingApp!.id);
+
         if (context.mounted) {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(

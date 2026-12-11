@@ -70,6 +70,10 @@ eine neue, einfachere Bedienung.
   Verbindungen
 - iOS-Build in GitHub Actions, Upload zu TestFlight
 - iOS: mindestens iOS 15 (bisher 13), wie Apple es ab April 2027 verlangt
+- iOS: Start über Szenen (UIScene), gebaut mit Xcode 27 – ohne startet
+  eine damit gebaute App unter iOS 27 nicht
+- Flutter 3.50 (bisher 3.35); Android mit Gradle 9, Android Gradle Plugin
+  9 und Kotlin 2.4
 - Firebase entfernt; die App braucht keine Google-Dienste mehr
 
 ### Entfernt
