@@ -15,6 +15,7 @@ import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
 import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
 import 'package:bbzcloud_mobil/presentation/screens/home_shell.dart';
 import 'package:bbzcloud_mobil/presentation/widgets/app_webview.dart';
+import 'package:bbzcloud_mobil/presentation/widgets/chat_webview.dart';
 
 /// Ersetzt die native WebView durch eine farbige Fläche.
 class _FakeWebViewPlatform extends InAppWebViewPlatform {
@@ -220,5 +221,16 @@ void main() {
     );
     expect(page.bottom, 820 - 300);
     expect(page.height, greaterThan(400));
+  });
+
+  testWidgets('Tastatur: Chat reicht bis an die Tastatur, nicht weniger', (
+    tester,
+  ) async {
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await pumpShell(tester, const Size(1180, 820));
+
+    final chat = tester.getRect(find.byType(ChatWebView));
+    expect(chat.bottom, 820 - 300);
   });
 }

@@ -12,6 +12,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -39,7 +40,8 @@ class ChatWebView extends ConsumerStatefulWidget {
 
 /// Öffentlich, damit die Startseite die Zurück-Taste weiterreichen kann
 /// ([handleBack]).
-class ChatWebViewState extends ConsumerState<ChatWebView> {
+class ChatWebViewState extends ConsumerState<ChatWebView>
+    with WidgetsBindingObserver {
   InAppWebViewController? _controller;
   ChatBridge? _bridge;
   double _progress = 0;
@@ -81,6 +83,52 @@ class ChatWebViewState extends ConsumerState<ChatWebView> {
       _failed = false;
       _error = null;
     });
+  }
+
+  bool _keyboardOpen = false;
+  Timer? _scrollReset;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _scrollReset?.cancel();
+    super.dispose();
+  }
+
+  /// iOS: Nach dem Schließen der Tastatur kann die Chat-Seite nach oben
+  /// verschoben bleiben – WKWebView rückt das Eingabefeld ins Bild und
+  /// nimmt das nicht zurück. Die Kopfzeile des Chats lag dann unter der
+  /// Statusleiste. Als Ganzes scrollt der Chat nie (seine Listen scrollen
+  /// in sich), also zurück auf 0.
+  @override
+  void didChangeMetrics() {
+    if (!mounted || defaultTargetPlatform != TargetPlatform.iOS) return;
+    final open = View.of(context).viewInsets.bottom > 0;
+    if (_keyboardOpen && !open) {
+      _scrollReset?.cancel();
+      _scrollReset = Timer(const Duration(milliseconds: 350), _resetPageScroll);
+    }
+    _keyboardOpen = open;
+  }
+
+  Future<void> _resetPageScroll() async {
+    final c = _controller;
+    if (c == null || !mounted) return;
+    try {
+      final y = await c.getScrollY();
+      if (y != null && y != 0) {
+        logger.info('Chat nach der Tastatur verschoben ($y) – zurück');
+        await c.scrollTo(x: 0, y: 0);
+      }
+    } catch (e) {
+      logger.warning('Chat-Position nicht zurückgesetzt: $e');
+    }
   }
 
   /// Zur Übersicht des Chats (Tipp auf den schon gewählten Chat-Bereich).
