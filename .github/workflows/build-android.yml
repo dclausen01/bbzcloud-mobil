@@ -25,10 +25,15 @@ jobs:
           distribution: "zulu"
           java-version: "17"
 
+      # Flutter 3.47: kann UIScene (iOS 27), verlangt für Android aber noch
+      # kein AGP 9. Ab Flutter 3.50 ist AGP 9 Pflicht, und damit baut
+      # flutter_inappwebview 6.1.5 nicht (getDefaultProguardFile
+      # 'proguard-android.txt'). Erst umsteigen, wenn es eine stabile
+      # Version mit AGP-9-Unterstützung gibt.
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.50.3"
+          flutter-version: "3.47.9"
           channel: "stable"
           cache: true
 

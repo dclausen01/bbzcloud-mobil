@@ -72,8 +72,8 @@ eine neue, einfachere Bedienung.
 - iOS: mindestens iOS 15 (bisher 13), wie Apple es ab April 2027 verlangt
 - iOS: Start über Szenen (UIScene), gebaut mit Xcode 27 – ohne startet
   eine damit gebaute App unter iOS 27 nicht
-- Flutter 3.50 (bisher 3.35); Android mit Gradle 9, Android Gradle Plugin
-  9 und Kotlin 2.4
+- Flutter 3.47 (bisher 3.35); Android mit Gradle 8.14, Android Gradle
+  Plugin 8.13, Kotlin 2.3 und Java 17
 - Firebase entfernt; die App braucht keine Google-Dienste mehr
 
 ### Entfernt

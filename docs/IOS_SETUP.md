@@ -25,7 +25,7 @@ Seite „Mehr“ verlinkt sie.
 ## Automatischer Build in GitHub Actions
 
 Der Workflow **Build iOS** läuft auf dem Mac von GitHub mit Xcode 27
-(`xcode-27`, Apple Silicon) und Flutter 3.50. Apple nimmt ab April 2027 nur
+(`xcode-27`, Apple Silicon) und Flutter 3.47. Apple nimmt ab April 2027 nur
 noch Builds mit Xcode 27 an. `macos-26-intel` (Xcode 26) bleibt in „Run
 workflow“ als Rückfall wählbar.
 

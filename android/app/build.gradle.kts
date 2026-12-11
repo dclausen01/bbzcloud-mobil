@@ -3,8 +3,8 @@ import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
-    // Kotlin bindet das Flutter-Gradle-Plugin selbst ein (android.builtInKotlin=false,
-    // siehe gradle.properties). Es muss nach dem Android-Plugin kommen.
+    id("kotlin-android")
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
