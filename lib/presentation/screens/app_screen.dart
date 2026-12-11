@@ -25,6 +25,8 @@ class AppScreen extends ConsumerStatefulWidget {
     this.onQuit,
     this.handlesBack = true,
     this.closeIcon = Icons.arrow_back,
+    this.onSplit,
+    this.onEndSplit,
   });
 
   final AppWebViewController controller;
@@ -43,6 +45,12 @@ class AppScreen extends ConsumerStatefulWidget {
   /// reicht die Startseite die Taste weiter.
   final bool handlesBack;
   final IconData closeIcon;
+
+  /// Tablet: Menüpunkt „Bildschirm teilen …“.
+  final VoidCallback? onSplit;
+
+  /// Steht die App im geteilten Bildschirm: Menüpunkt „Teilung beenden“.
+  final VoidCallback? onEndSplit;
 
   /// Öffnet eine beliebige Seite (Links aus dem Chat, OnlyOffice, neue
   /// Fenster) ohne automatische Anmeldung.
@@ -136,6 +144,10 @@ class _AppScreenState extends ConsumerState<AppScreen> {
       case _MenuAction.copy:
         await Clipboard.setData(ClipboardData(text: c.url));
         messenger.showSnackBar(const SnackBar(content: Text('Link kopiert')));
+      case _MenuAction.split:
+        widget.onSplit?.call();
+      case _MenuAction.endSplit:
+        widget.onEndSplit?.call();
       case _MenuAction.quit:
         widget.onQuit?.call();
     }
@@ -152,7 +164,9 @@ class _AppScreenState extends ConsumerState<AppScreen> {
             leading: IconButton(
               icon: Icon(widget.closeIcon),
               // Offen gehaltene Apps werden nur ausgeblendet.
-              tooltip: widget.onQuit != null ? 'Zurück' : 'Schließen',
+              tooltip: widget.onQuit != null && widget.closeIcon != Icons.close
+                  ? 'Zurück'
+                  : 'Schließen',
               onPressed: _close,
             ),
             titleSpacing: 0,
@@ -220,6 +234,24 @@ class _AppScreenState extends ConsumerState<AppScreen> {
                       title: Text('Link kopieren'),
                     ),
                   ),
+                  if (widget.onSplit != null)
+                    const PopupMenuItem(
+                      value: _MenuAction.split,
+                      child: ListTile(
+                        leading: Icon(Icons.vertical_split_outlined),
+                        title: Text('Bildschirm teilen …'),
+                        subtitle: Text('Chat oder eine zweite App daneben'),
+                      ),
+                    ),
+                  if (widget.onEndSplit != null)
+                    const PopupMenuItem(
+                      value: _MenuAction.endSplit,
+                      child: ListTile(
+                        leading: Icon(Icons.fullscreen),
+                        title: Text('Teilung beenden'),
+                        subtitle: Text('Nur diese App zeigen'),
+                      ),
+                    ),
                   if (widget.onQuit != null) ...[
                     const PopupMenuDivider(),
                     const PopupMenuItem(
@@ -281,7 +313,7 @@ class _AppScreenState extends ConsumerState<AppScreen> {
   }
 }
 
-enum _MenuAction { forward, top, home, browser, copy, quit }
+enum _MenuAction { forward, top, home, browser, copy, split, endSplit, quit }
 
 class _Title extends StatelessWidget {
   const _Title({required this.title, required this.host});

@@ -28,6 +28,11 @@ eine neue, einfachere Bedienung.
   Listen ganz nach oben, z. B. im WebUntis-Stundenplan
 - Handbuch meldet sich automatisch über ADFS an (Schul-E-Mail und
   Schulpasswort)
+- Tablet: Bildschirm teilen – Chat und eine App oder zwei Apps
+  nebeneinander (im Hochformat übereinander). Start über „Bildschirm
+  teilen …“ im App-Menü oder „Daneben anzeigen“ beim langen Drücken auf
+  eine App; die Grenze lässt sich verschieben, an den Rand gezogen endet
+  die Teilung
 
 ### Verbessert
 - Automatische Anmeldung in den Apps zuverlässiger und abgesichert:

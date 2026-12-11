@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
+import 'package:bbzcloud_mobil/presentation/widgets/app_webview.dart';
 
 /// Ersetzt die native WebView im Test durch eine leere Fläche.
 class _FakeWebViewPlatform extends InAppWebViewPlatform {
@@ -63,5 +64,49 @@ void main() {
     await settle();
     expect(find.byType(AppScreen), findsNothing);
     expect(find.text('öffnen'), findsOneWidget);
+  });
+
+  testWidgets('Menü bietet Teilen nur an, wenn es geht', (tester) async {
+    var split = 0;
+    var ended = 0;
+    final controller = AppWebViewController.forUrl('https://example.org/');
+    addTearDown(controller.dispose);
+
+    Future<void> show({VoidCallback? onSplit, VoidCallback? onEndSplit}) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          // Neuer Schlüssel: frischer Navigator ohne offenes Menü.
+          child: MaterialApp(
+            key: UniqueKey(),
+            home: AppScreen(
+              controller: controller,
+              ownsController: false,
+              handlesBack: false,
+              onSplit: onSplit,
+              onEndSplit: onEndSplit,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await show();
+    expect(find.text('Bildschirm teilen …'), findsNothing);
+    expect(find.text('Teilung beenden'), findsNothing);
+
+    await show(onSplit: () => split++);
+    await tester.tap(find.text('Bildschirm teilen …'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(split, 1);
+
+    await show(onEndSplit: () => ended++);
+    expect(find.text('Bildschirm teilen …'), findsNothing);
+    await tester.tap(find.text('Teilung beenden'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(ended, 1);
   });
 }

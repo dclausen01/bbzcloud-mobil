@@ -1,0 +1,155 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:bbzcloud_mobil/core/constants/app_catalog.dart';
+import 'package:bbzcloud_mobil/core/constants/app_config.dart';
+import 'package:bbzcloud_mobil/data/models/launcher_app.dart';
+import 'package:bbzcloud_mobil/data/models/user.dart';
+import 'package:bbzcloud_mobil/presentation/providers/connectivity_provider.dart';
+import 'package:bbzcloud_mobil/presentation/providers/home_provider.dart';
+import 'package:bbzcloud_mobil/presentation/providers/todo_provider.dart';
+import 'package:bbzcloud_mobil/presentation/providers/user_provider.dart';
+import 'package:bbzcloud_mobil/presentation/screens/app_screen.dart';
+import 'package:bbzcloud_mobil/presentation/screens/home_shell.dart';
+
+/// Ersetzt die native WebView durch eine farbige Fläche.
+class _FakeWebViewPlatform extends InAppWebViewPlatform {
+  @override
+  PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(
+    PlatformInAppWebViewWidgetCreationParams params,
+  ) => _FakeWebViewWidget(params);
+}
+
+class _FakeWebViewWidget extends PlatformInAppWebViewWidget {
+  _FakeWebViewWidget(super.params) : super.implementation();
+
+  @override
+  Widget build(BuildContext context) =>
+      const ColoredBox(color: Color(0xFFE0E0E0));
+
+  @override
+  T controllerFromPlatform<T>(PlatformInAppWebViewController controller) =>
+      throw UnimplementedError();
+
+  @override
+  void dispose() {}
+}
+
+LauncherApp app(String id) => LauncherApp.builtIn(AppCatalog.byId(id)!);
+
+void main() {
+  setUp(() {
+    InAppWebViewPlatform.instance = _FakeWebViewPlatform();
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  Future<HomeController> pumpShell(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final home = HomeController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userProvider.overrideWith(
+            (ref) => UserNotifier.withUser(
+              User(email: 'lehrer@bbz-rd-eck.de', role: UserRole.teacher),
+            ),
+          ),
+          dueTodoCountProvider.overrideWithValue(0),
+          isOnlineProvider.overrideWithValue(true),
+          homeControllerProvider.overrideWith((ref) => home),
+        ],
+        child: const MaterialApp(home: HomeShell()),
+      ),
+    );
+    await tester.pump();
+    return home;
+  }
+
+  Rect rectOf(WidgetTester tester, String key) =>
+      tester.getRect(find.byKey(ValueKey(key)));
+
+  testWidgets('Querformat: Chat links, App rechts; WebView bleibt', (
+    tester,
+  ) async {
+    final home = await pumpShell(tester, const Size(1180, 820));
+    home.openApp(app('webuntis'));
+    await tester.pump();
+    final state = tester.state(find.byType(AppScreen));
+
+    home.showBeside('webuntis', tab: HomeTab.chat);
+    await tester.pump();
+
+    final chat = rectOf(tester, 'tab-chat');
+    final side = rectOf(tester, 'app-webuntis');
+    expect(chat.top, side.top);
+    expect(chat.right, lessThan(side.left), reason: 'nebeneinander');
+    expect(side.right, 1180);
+    expect(
+      tester.state(find.byType(AppScreen)),
+      same(state),
+      reason: 'kein Neuaufbau der App',
+    );
+    expect(find.byKey(const ValueKey('split-divider')), findsOneWidget);
+
+    // Trenner ganz nach rechts ziehen beendet die Teilung.
+    await tester.drag(
+      find.byKey(const ValueKey('split-divider')),
+      const Offset(500, 0),
+    );
+    // Wartezeit des Doppeltipp-Erkenners am Trenner ablaufen lassen.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(home.isSplit, isFalse);
+    expect(find.byKey(const ValueKey('split-divider')), findsNothing);
+  });
+
+  testWidgets('Hochformat: übereinander', (tester) async {
+    final home = await pumpShell(tester, const Size(820, 1180));
+    home.openApp(app('webuntis'));
+    home.showBeside('webuntis');
+    home.openApp(app('moodle'));
+    await tester.pump();
+
+    final first = rectOf(tester, 'app-moodle');
+    final second = rectOf(tester, 'app-webuntis');
+    expect(first.left, second.left);
+    expect(first.bottom, lessThan(second.top), reason: 'übereinander');
+    expect(second.bottom, 1180);
+  });
+
+  testWidgets('Hochformat: Ränder nur an den Bildschirmkanten', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
+    final home = await pumpShell(tester, const Size(820, 1180));
+    home.openApp(app('webuntis'));
+    home.showBeside('webuntis');
+    home.openApp(app('moodle'));
+    await tester.pump();
+
+    EdgeInsets paddingIn(String key) => MediaQuery.paddingOf(
+      tester.element(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(AppScreen),
+        ),
+      ),
+    );
+    expect(paddingIn('app-moodle').top, 24, reason: 'oben: Statusleiste');
+    expect(paddingIn('app-moodle').bottom, 0);
+    expect(paddingIn('app-webuntis').top, 0, reason: 'unten: keine Uhrzeit');
+    expect(paddingIn('app-webuntis').bottom, 20);
+  });
+
+  testWidgets('Handy: keine Teilung', (tester) async {
+    final home = await pumpShell(tester, const Size(390, 844));
+    home.openApp(app('webuntis'));
+    home.showBeside('webuntis', tab: HomeTab.chat);
+    await tester.pump();
+    await tester.pump();
+    expect(home.isSplit, isFalse, reason: 'auf schmalen Geräten beendet');
+    expect(find.byKey(const ValueKey('split-divider')), findsNothing);
+  });
+}
