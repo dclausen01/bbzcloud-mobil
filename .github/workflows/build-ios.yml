@@ -21,6 +21,7 @@ on:
         default: macos-26-intel
         options:
           - macos-26-intel
+          - xcode-27
           - macos-latest
 
 concurrency:
@@ -51,6 +52,16 @@ jobs:
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
+
+      # Ab April 2027 nimmt Apple nur noch Builds mit Xcode 27 (iOS-27-SDK)
+      # an. Xcode 27 gibt es bei GitHub nur auf Apple Silicon (`xcode-27`).
+      - name: Xcode-Version prüfen
+        run: |
+          xcodebuild -version
+          MAJOR=$(xcodebuild -version | awk 'NR==1 {split($2, v, "."); print v[1]}')
+          if [ "$MAJOR" -lt 27 ]; then
+            echo "::warning title=Xcode $MAJOR::Apple verlangt ab April 2027 Xcode 27 (iOS-27-SDK). Diesen Lauf mit dem Runner xcode-27 starten."
+          fi
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2

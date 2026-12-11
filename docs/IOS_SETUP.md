@@ -10,7 +10,7 @@ Stand: Version 2.0.0.
 | --- | --- |
 | Bundle-ID | `com.bbzcloud.bbzcloudMobil` |
 | Name auf dem Homescreen | „BBZ Cloud“ (`CFBundleDisplayName`) |
-| Mindestversion | iOS 13.0 (Xcode-Projekt und `Podfile`) |
+| Mindestversion | iOS 15.0 (Xcode-Projekt, `Podfile`, `AppFrameworkInfo.plist`; Vorgabe von Apple ab April 2027) |
 | Geräte | iPhone und iPad, Hoch- und Querformat |
 | Version und Build | kommen aus `pubspec.yaml` (`2.0.0+50` → Version 2.0.0, Build 50) |
 | Benachrichtigungen | nur lokale Erinnerungen für Aufgaben, kein Push, kein Firebase |
