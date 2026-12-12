@@ -4,6 +4,7 @@
 /// kommen die Farben vom System (Material You, siehe `main.dart`).
 library;
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 class AppTheme {
@@ -17,22 +18,22 @@ class AppTheme {
 
   /// Helles Design. [dynamicScheme] ersetzt die BBZ-Farben.
   static ThemeData light([ColorScheme? dynamicScheme]) => _build(
-        dynamicScheme ??
-            ColorScheme.fromSeed(
-              seedColor: primaryColor,
-              secondary: secondaryColor,
-              brightness: Brightness.light,
-            ),
-      );
+    dynamicScheme ??
+        ColorScheme.fromSeed(
+          seedColor: primaryColor,
+          secondary: secondaryColor,
+          brightness: Brightness.light,
+        ),
+  );
 
   /// Dunkles Design. [dynamicScheme] ersetzt die BBZ-Farben.
   static ThemeData dark([ColorScheme? dynamicScheme]) => _build(
-        dynamicScheme ??
-            ColorScheme.fromSeed(
-              seedColor: primaryColor,
-              brightness: Brightness.dark,
-            ),
-      );
+    dynamicScheme ??
+        ColorScheme.fromSeed(
+          seedColor: primaryColor,
+          brightness: Brightness.dark,
+        ),
+  );
 
   static ThemeData get lightTheme => light();
   static ThemeData get darkTheme => dark();
@@ -74,18 +75,14 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         color: colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
 
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: colorScheme.primaryContainer,
         foregroundColor: colorScheme.onPrimaryContainer,
         elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
 
       inputDecorationTheme: InputDecorationTheme(
@@ -110,15 +107,11 @@ class AppTheme {
       ),
 
       chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
 
       dialogTheme: DialogThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
 
       bottomSheetTheme: const BottomSheetThemeData(
@@ -133,9 +126,7 @@ class AppTheme {
 
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
 
       // Vorhersagende Zurück-Geste (Android 14+), sonst wie gewohnt.

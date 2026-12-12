@@ -129,8 +129,9 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
     }
   }
 
+  /// [newIndex] ist schon um das entfernte Element bereinigt
+  /// (`onReorderItem`).
   void _reorder(List<Todo> open, int oldIndex, int newIndex) {
-    if (oldIndex < newIndex) newIndex -= 1;
     final ids = open.map((t) => t.id).toList();
     ids.insert(newIndex, ids.removeAt(oldIndex));
     _notifier.reorderVisible(ids);
@@ -157,9 +158,9 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
       body: count == 0
           ? 'Der Ordner ist leer.'
           : count == 1
-              ? 'Die Aufgabe darin kommt in den Ordner „$kDefaultTodoFolder“.'
-              : 'Die $count Aufgaben darin kommen in den Ordner '
-                  '„$kDefaultTodoFolder“.',
+          ? 'Die Aufgabe darin kommt in den Ordner „$kDefaultTodoFolder“.'
+          : 'Die $count Aufgaben darin kommen in den Ordner '
+                '„$kDefaultTodoFolder“.',
       action: 'Löschen',
     );
     if (ok) await _notifier.deleteFolder(folder);
@@ -219,18 +220,18 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
     }
 
     Widget item(Todo todo, int index) => _SwipeTodo(
-          key: ValueKey(todo.id),
-          todo: todo,
-          onToggle: () => _toggle(todo),
-          onDelete: () => _delete(todo),
-          child: _TodoTile(
-            todo: todo,
-            now: now,
-            dragIndex: manual && !todo.completed ? index : null,
-            onToggle: () => _toggle(todo),
-            onTap: () => _edit(todo),
-          ),
-        );
+      key: ValueKey(todo.id),
+      todo: todo,
+      onToggle: () => _toggle(todo),
+      onDelete: () => _delete(todo),
+      child: _TodoTile(
+        todo: todo,
+        now: now,
+        dragIndex: manual && !todo.completed ? index : null,
+        onToggle: () => _toggle(todo),
+        onTap: () => _edit(todo),
+      ),
+    );
 
     return ScaffoldMessenger(
       key: _messenger,
@@ -312,22 +313,22 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
                         ),
                       SliverReorderableList(
                         itemCount: open.length,
-                        onReorder: (a, b) => _reorder(open, a, b),
+                        onReorderItem: (a, b) => _reorder(open, a, b),
                         proxyDecorator: (child, index, animation) =>
                             AnimatedBuilder(
-                          animation: animation,
-                          builder: (context, child) => Material(
-                            elevation: lerpDouble(
-                              0,
-                              6,
-                              Curves.easeInOut.transform(animation.value),
-                            )!,
-                            color: scheme.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(12),
-                            child: child,
-                          ),
-                          child: child,
-                        ),
+                              animation: animation,
+                              builder: (context, child) => Material(
+                                elevation: lerpDouble(
+                                  0,
+                                  6,
+                                  Curves.easeInOut.transform(animation.value),
+                                )!,
+                                color: scheme.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(12),
+                                child: child,
+                              ),
+                              child: child,
+                            ),
                         itemBuilder: (context, i) => item(open[i], i),
                       ),
                       if (done.isNotEmpty)
@@ -429,20 +430,19 @@ class _SwipeTodo extends StatelessWidget {
       Color onColor,
       IconData icon,
       String label,
-    ) =>
-        Container(
-          color: color,
-          alignment: alignment,
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: onColor),
-              const SizedBox(width: 8),
-              Text(label, style: TextStyle(color: onColor)),
-            ],
-          ),
-        );
+    ) => Container(
+      color: color,
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: onColor),
+          const SizedBox(width: 8),
+          Text(label, style: TextStyle(color: onColor)),
+        ],
+      ),
+    );
 
     return Dismissible(
       key: ValueKey('swipe-${todo.id}'),
@@ -460,9 +460,8 @@ class _SwipeTodo extends StatelessWidget {
         Icons.delete_outline,
         'Löschen',
       ),
-      onDismissed: (direction) => direction == DismissDirection.startToEnd
-          ? onToggle()
-          : onDelete(),
+      onDismissed: (direction) =>
+          direction == DismissDirection.startToEnd ? onToggle() : onDelete(),
       child: child,
     );
   }
@@ -507,8 +506,8 @@ class _TodoTile extends StatelessWidget {
           color: overdue
               ? scheme.error
               : dueToday
-                  ? scheme.tertiary
-                  : null,
+              ? scheme.tertiary
+              : null,
           text: overdue
               ? 'Überfällig · ${formatDayLabel(todo.dueDate!, now)}'
               : formatDayLabel(todo.dueDate!, now),
@@ -523,7 +522,10 @@ class _TodoTile extends StatelessWidget {
     ];
 
     return ListTile(
-      contentPadding: EdgeInsets.only(left: 8, right: dragIndex != null ? 0 : 16),
+      contentPadding: EdgeInsets.only(
+        left: 8,
+        right: dragIndex != null ? 0 : 16,
+      ),
       leading: Checkbox(
         value: todo.completed,
         shape: const CircleBorder(),
@@ -532,7 +534,9 @@ class _TodoTile extends StatelessWidget {
           width: 2,
         ),
         onChanged: (_) => onToggle(),
-        semanticLabel: todo.completed ? 'Wieder öffnen' : 'Als erledigt markieren',
+        semanticLabel: todo.completed
+            ? 'Wieder öffnen'
+            : 'Als erledigt markieren',
       ),
       title: Text(
         todo.text,

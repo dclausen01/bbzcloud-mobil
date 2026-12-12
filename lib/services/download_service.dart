@@ -224,7 +224,7 @@ class DownloadService {
         _notify('Die Datei ist zu groß für einen Download.', error: true);
         return null;
       }
-      return saveBytes(
+      return await saveBytes(
         bytes,
         filename: resolveFilename(
           suggested: request.suggestedFilename,
@@ -275,7 +275,7 @@ class DownloadService {
       }
       final bytes = base64Decode(value['data'] as String);
       final type = (value['type'] as String?) ?? request.mimeType;
-      return saveBytes(
+      return await saveBytes(
         bytes,
         filename: resolveFilename(
           suggested: request.suggestedFilename,

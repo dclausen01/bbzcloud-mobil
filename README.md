@@ -53,7 +53,7 @@ lib/
 └── main.dart
 ```
 
-- **Framework**: Flutter 3.35.6 / Dart 3.9
+- **Framework**: Flutter 3.47.9 / Dart 3.13
 - **Zustand**: Riverpod 2
 - **WebView**: flutter_inappwebview 6
 - **Benachrichtigungen**: nur lokal (Erinnerungen), kein Firebase

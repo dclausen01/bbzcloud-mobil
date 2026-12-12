@@ -146,7 +146,7 @@ Einrichtung und Veröffentlichung im Apple App Store
 - [ ] **Erster Release** manuell hochgeladen
 
 ### iOS (Apple App Store)
-- [x] **Info.plist**, App-Name, iOS 13.0, nur https (seit 2.0.0 im Projekt)
+- [x] **Info.plist**, App-Name, iOS 15.0, nur https (seit 2.0.0 im Projekt)
 - [x] **iOS-Workflow** in GitHub Actions (`.github/workflows/build-ios.yml`)
 - [x] **Apple Developer Account** der Schule vorhanden
 - [ ] **App Store Connect**: App mit Bundle-ID `com.bbzcloud.bbzcloudMobil` angelegt

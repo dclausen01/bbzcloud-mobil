@@ -5,6 +5,36 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import 'package:bbzcloud_mobil/core/utils/validators.dart';
 
+/// Symbole, die man für eigene Apps wählen kann. Gespeichert wird nur der
+/// Codepunkt; beim Laden wird er hier nachgeschlagen. Feste Symbole (statt
+/// `IconData(codepunkt)`) verlangt Flutter, damit der Symbol-Font gekürzt
+/// werden kann.
+const List<IconData> kCustomAppIcons = [
+  Icons.language,
+  Icons.cloud,
+  Icons.school,
+  Icons.book,
+  Icons.video_library,
+  Icons.chat,
+  Icons.calendar_today,
+  Icons.assignment,
+  Icons.folder,
+  Icons.dashboard,
+  Icons.science,
+  Icons.calculate,
+  Icons.brush,
+  Icons.music_note,
+  Icons.sports,
+];
+
+/// Gespeicherter Codepunkt → Symbol; Unbekanntes wird zu [Icons.apps].
+IconData customAppIconFor(int codePoint) {
+  for (final icon in kCustomAppIcons) {
+    if (icon.codePoint == codePoint) return icon;
+  }
+  return Icons.apps;
+}
+
 class CustomApp {
   final String id;
   final String title;
@@ -41,10 +71,7 @@ class CustomApp {
       title: map['title'] as String,
       url: map['url'] as String,
       color: Color(int.parse(map['color'] as String)),
-      icon: IconData(
-        int.parse(map['icon'] as String),
-        fontFamily: 'MaterialIcons',
-      ),
+      icon: customAppIconFor(int.parse(map['icon'] as String)),
       userId: map['user_id'] as int?,
       orderIndex: map['order_index'] as int,
       isVisible: (map['is_visible'] as int?) == 1,
@@ -85,7 +112,7 @@ class CustomApp {
   }) {
     const uuid = Uuid();
     final now = DateTime.now();
-    
+
     return CustomApp(
       id: uuid.v4(),
       title: title,

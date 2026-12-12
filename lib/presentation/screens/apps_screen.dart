@@ -2,7 +2,7 @@
 ///
 /// Startfläche für alle Apps: oben die offenen Apps, darunter die Apps der
 /// Schule, weitere Werkzeuge und eigene Apps. Lange drücken zeigt Details
-/// und Aktionen.
+/// und Aktionen (auf Tablets auch „Daneben anzeigen“).
 library;
 
 import 'package:flutter/material.dart';
@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:bbzcloud_mobil/core/constants/app_catalog.dart';
+import 'package:bbzcloud_mobil/core/utils/platform_utils.dart';
 import 'package:bbzcloud_mobil/data/models/launcher_app.dart';
 import 'package:bbzcloud_mobil/presentation/providers/apps_provider.dart';
 import 'package:bbzcloud_mobil/presentation/providers/home_provider.dart';
@@ -288,6 +289,7 @@ Future<void> _showDetails(
 ) {
   final home = ref.read(homeControllerProvider);
   final isOpen = home.isOpen(app.id);
+  final canSplit = PlatformUtils.isWide(context);
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -321,6 +323,16 @@ Future<void> _showDetails(
                 home.openApp(app);
               },
             ),
+            if (canSplit)
+              ListTile(
+                leading: const Icon(Icons.vertical_split_outlined),
+                title: const Text('Daneben anzeigen'),
+                subtitle: const Text('Bildschirm teilen'),
+                onTap: () {
+                  close();
+                  home.openBeside(app);
+                },
+              ),
             if (isOpen)
               ListTile(
                 leading: const Icon(Icons.power_settings_new),

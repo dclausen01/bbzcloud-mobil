@@ -27,14 +27,16 @@ void main() async {
   // safe-area-bottom). Ohne diesen Aufruf liegen die Systembars ueber
   // der WebView und env() ist 0 -> Layout-Konflikte.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    systemNavigationBarColor: Colors.transparent,
-    systemNavigationBarDividerColor: Colors.transparent,
-    // Status-Bar-Icons werden gleich vom Theme dynamisch gesetzt -
-    // wir nehmen hier light als Default fuer den initialen Frame.
-    statusBarIconBrightness: Brightness.dark,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      // Status-Bar-Icons werden gleich vom Theme dynamisch gesetzt -
+      // wir nehmen hier light als Default fuer den initialen Frame.
+      statusBarIconBrightness: Brightness.dark,
+    ),
+  );
 
   // Initialize database before starting the app.
   try {
@@ -57,10 +59,7 @@ void main() async {
   }
 
   runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const BBZCloudApp(),
-    ),
+    UncontrolledProviderScope(container: container, child: const BBZCloudApp()),
   );
 }
 
@@ -108,10 +107,7 @@ class BBZCloudApp extends ConsumerWidget {
 
       // Localization
       locale: const Locale('de', 'DE'),
-      supportedLocales: const [
-        Locale('de', 'DE'),
-        Locale('en', 'US'),
-      ],
+      supportedLocales: const [Locale('de', 'DE'), Locale('en', 'US')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -130,11 +126,8 @@ class BBZCloudApp extends ConsumerWidget {
         data: (settings) => settings.isFirstLaunch
             ? const OnboardingScreen()
             : const HomeShell(),
-        loading: () => const Scaffold(
-          body: Center(
-            child: CircularProgressIndicator(),
-          ),
-        ),
+        loading: () =>
+            const Scaffold(body: Center(child: CircularProgressIndicator())),
         error: (error, stack) => Scaffold(
           body: Center(
             child: Column(

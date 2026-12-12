@@ -28,11 +28,18 @@ eine neue, einfachere Bedienung.
   Listen ganz nach oben, z. B. im WebUntis-Stundenplan
 - Handbuch meldet sich automatisch über ADFS an (Schul-E-Mail und
   Schulpasswort)
+- Tablet: Bildschirm teilen – Chat und eine App oder zwei Apps
+  nebeneinander (im Hochformat übereinander). Start über den Knopf in der
+  Kopfleiste einer App, „Bildschirm teilen …“ im App-Menü, „Daneben
+  anzeigen“ beim langen Drücken auf eine App oder im Chat über „Teilen“
+  in der Leiste; die Grenze lässt sich verschieben, an den Rand gezogen
+  endet die Teilung
 
 ### Verbessert
 - Automatische Anmeldung in den Apps zuverlässiger und abgesichert:
   Zugangsdaten nur auf den freigegebenen Seiten, Abbruch nach
-  Fehlversuchen
+  Fehlversuchen. Der Hinweis dazu ist eine schmale Zeile und lässt sich
+  ausblenden
 - Downloads aus Chat und Apps mit richtigem Dateinamen, Fortschritt und
   Öffnen-Knopf
 - Zurück-Taste und -Geste einheitlich (App → Chat → App verlassen)
@@ -64,6 +71,11 @@ eine neue, einfachere Bedienung.
 - iOS: App-Name „BBZ Cloud“, keine Ausnahme mehr für unverschlüsselte
   Verbindungen
 - iOS-Build in GitHub Actions, Upload zu TestFlight
+- iOS: mindestens iOS 15 (bisher 13), wie Apple es ab April 2027 verlangt
+- iOS: Start über Szenen (UIScene), gebaut mit Xcode 27 – ohne startet
+  eine damit gebaute App unter iOS 27 nicht
+- Flutter 3.47 (bisher 3.35); Android mit Gradle 8.14, Android Gradle
+  Plugin 8.13, Kotlin 2.3 und Java 17
 - Firebase entfernt; die App braucht keine Google-Dienste mehr
 
 ### Entfernt
