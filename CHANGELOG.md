@@ -16,6 +16,9 @@ eine neue, einfachere Bedienung.
 - Bis zu vier Apps bleiben im Hintergrund geöffnet, ohne neu zu laden
 - App-Katalog wie in der Desktop-App 2.6.2, eigene Apps, Reihenfolge und
   Sichtbarkeit einstellbar
+- Twonote, die Notizbuch-App des BBZ als Ersatz für OneNote, bei den
+  Schul-Apps für alle, mit automatischer Anmeldung wie bei Moodle; beim
+  Zeichnen am Bildschirmrand blättert iOS nicht mehr versehentlich zurück
 - Rolle (Schüler:in/Lehrkraft) wird aus der E-Mail-Adresse erkannt
 - Zugangsdaten für WebUntis, Schulportal SH und BigBlueButton getrennt
   einstellbar

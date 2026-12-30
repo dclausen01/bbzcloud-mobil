@@ -41,6 +41,11 @@ void main() {
   test('Handbuch: ADFS mit Schul-E-Mail und Schulpasswort', () {
     const c = Credentials(email: 'a@bbz-rd-eck.de', password: 'main');
     expect(AppCatalog.byId('handbuch')!.login, LoginKind.adfs);
+    // Twonote: LDAP wie Moodle, E-Mail klein geschrieben.
+    final t = LoginScripts.build(LoginKind.twonote, c)!.arguments(after: false);
+    final m = LoginScripts.build(LoginKind.moodle, c)!.arguments(after: false);
+    expect(t['u'], m['u']);
+    expect(t['p'], m['p']);
     final s = LoginScripts.build(LoginKind.adfs, c)!;
     expect(s.arguments(after: false), containsPair('u', 'a@bbz-rd-eck.de'));
     expect(s.arguments(after: false), containsPair('p', 'main'));

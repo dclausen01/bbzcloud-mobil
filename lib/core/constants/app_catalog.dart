@@ -4,7 +4,7 @@
 /// (`bbzcloud-2/src/context/SettingsContext.js` und `src/utils/constants.js`).
 ///
 /// Wer hier eine URL ändert, sollte sie auch in der Desktop-App ändern –
-/// und umgekehrt.
+/// und umgekehrt. Twonote gibt es bisher nur in der mobilen App.
 library;
 
 import 'package:flutter/material.dart';
@@ -43,6 +43,9 @@ enum LoginKind {
   wiki,
   notenapp,
   schulportal,
+
+  /// Twonote: Anmeldefenster in der App, LDAP wie Moodle.
+  twonote,
 }
 
 /// Welcher User-Agent geschickt wird.
@@ -75,6 +78,7 @@ class AppDefinition {
     this.loginDomains = const [],
     this.userAgent = UserAgentMode.standard,
     this.reloadAfterIdle,
+    this.swipeNavigation = true,
     this.dormant = false,
     this.hiddenByDefault = false,
   });
@@ -103,6 +107,11 @@ class AppDefinition {
   /// Sitzung dann meist abgelaufen ist und das nur noch Fehler zeigt).
   final Duration? reloadAfterIdle;
 
+  /// iOS: Wischen vom Bildschirmrand blättert in der Seite zurück bzw. vor.
+  /// Aus bei Apps, in denen man zeichnet (Twonote): Ein Strich, der am Rand
+  /// beginnt, würde sonst die Seite verlassen.
+  final bool swipeNavigation;
+
   /// Vorerst stillgelegt: erscheint nirgends.
   final bool dormant;
 
@@ -123,6 +132,7 @@ class AppUrls {
   static const String outlook =
       'https://exchange.bbz-rd-eck.de/owa/#path=/mail';
   static const String nextcloud = 'https://cloud.bbz-rd-eck.de';
+  static const String twonote = 'https://twonotes.bbz-rd-eck.com';
   static const String notenapp = 'https://noten.bbz-rd-eck.com';
   static const String taskcards = 'https://bbzrdeck.taskcards.app';
   static const String webuntis =
@@ -175,6 +185,21 @@ class AppCatalog {
       description: 'Dateien',
       login: LoginKind.nextcloud,
       loginDomains: kBbzDomains,
+    ),
+    // Eigenentwicklung des BBZ als Ersatz für OneNote. Speichert zuerst auf
+    // dem Gerät; nach der Anmeldung (LDAP, Zugangsdaten wie Moodle) wird
+    // synchronisiert. "Mit Nextcloud verbinden" öffnet ein Popup in der
+    // App, das die Sitzung teilt.
+    AppDefinition(
+      id: 'twonote',
+      title: 'Twonote',
+      url: AppUrls.twonote,
+      icon: Icons.edit_note_outlined,
+      color: Color(0xFF1F3A5F),
+      description: 'Notizbücher',
+      login: LoginKind.twonote,
+      loginDomains: kBbzDomains,
+      swipeNavigation: false,
     ),
     AppDefinition(
       id: 'wiki',

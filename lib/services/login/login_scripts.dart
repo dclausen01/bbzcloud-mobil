@@ -50,6 +50,9 @@ class LoginScripts {
         return null;
       case LoginKind.moodle:
         (user, pass, body) = (c.email?.toLowerCase(), c.password, _moodle);
+      case LoginKind.twonote:
+        // LDAP wie Moodle: Schul-E-Mail und Schulpasswort.
+        (user, pass, body) = (c.email?.toLowerCase(), c.password, _twonote);
       case LoginKind.outlook:
       case LoginKind.nextcloud:
         (user, pass, body) = (c.email, c.password, _adfsApps);
@@ -174,6 +177,71 @@ setVal(user, u);
 setVal(pass, p);
 btn.click();
 return 'submitted';
+'''}
+''';
+
+  /// Twonote (React, Single-Page-App). Abgemeldet zeigt die Kopfleiste den
+  /// Knopf `button.account` mit `aria-label="Anmelden"` (auf dem Handy im
+  /// Menü versteckt – `click()` wirkt trotzdem), angemeldet „Konto: …“. Der
+  /// Knopf öffnet `dialog.accountdialog`, in breiter Ansicht über das
+  /// Konto-Menü. Weil dabei keine Seite geladen wird, wartet das Skript
+  /// selbst auf das Ergebnis.
+  ///
+  /// Die Meldungen stammen aus Twonote: 401 „Benutzername oder Passwort
+  /// falsch“, 403 „Kein Twonote-Konto“, 429 „Zu viele Versuche …“ – dann
+  /// nicht erneut senden (LDAP kann das Schulkonto sperren). Andere
+  /// Meldungen (Server nicht erreichbar) zählen als Fehlversuch.
+  static const String _twonote =
+      '''
+$_prelude
+${r'''
+const form = () => {
+  const d = q('dialog.accountdialog');
+  if (!d || !d.open) return null;
+  const user = d.querySelector('input[name="username"]');
+  const pass = d.querySelector('input[name="password"]');
+  const btn = d.querySelector('button[type="submit"]');
+  return user && pass && btn ? { d, user, pass, btn } : null;
+};
+const failure = (d) => {
+  const e = d.querySelector('[role="alert"]');
+  return e ? e.textContent.trim() : '';
+};
+const refused = (t) => /falsch|kein twonote-konto|zu viele/i.test(t);
+let acc = null;
+for (let i = 0; i < 50 && !(acc = q('button.account')) && !form(); i++) await sleep(100);
+let f = form();
+if (!f) {
+  // Kein Knopf: Server nicht erreichbar (offline) – Twonote arbeitet lokal.
+  if (!acc || acc.getAttribute('aria-label') !== 'Anmelden') return 'none';
+  acc.click();
+  // Breite Ansicht: Der Knopf öffnet erst das Konto-Menü, darin
+  // „Bei Twonote anmelden“. Schmale Ansicht: gleich das Anmeldefenster.
+  let item = null;
+  for (let i = 0; i < 10 && !(f = form()); i++) {
+    await sleep(100);
+    item = q('[data-menu="konto"] button[data-konto="open"]');
+    if (item && shown(item)) break;
+  }
+  if (!f && item && shown(item)) {
+    item.click();
+    for (let i = 0; i < 20 && !(f = form()); i++) await sleep(100);
+  }
+  if (!f) return 'retry';
+}
+if (after && refused(failure(f.d))) return 'invalid';
+setVal(f.user, u);
+setVal(f.pass, p);
+await sleep(150);
+if (f.user.value !== u || f.pass.value !== p) return 'retry';
+f.btn.click();
+for (let i = 0; i < 80; i++) {
+  await sleep(100);
+  if (!f.d.isConnected || !f.d.open) return 'success';
+  const t = failure(f.d);
+  if (t) return refused(t) ? 'invalid' : 'still';
+}
+return 'still';
 '''}
 ''';
 

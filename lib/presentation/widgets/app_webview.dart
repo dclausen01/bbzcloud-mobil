@@ -347,7 +347,7 @@ class _AppWebViewState extends ConsumerState<AppWebView>
       displayZoomControls: false,
       iframeAllow: 'camera; microphone; fullscreen; clipboard-write',
       iframeAllowFullscreen: true,
-      allowsBackForwardNavigationGestures: true,
+      allowsBackForwardNavigationGestures: def?.swipeNavigation ?? true,
       isInspectable: kDebugMode,
     );
   }
