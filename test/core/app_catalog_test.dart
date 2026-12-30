@@ -38,6 +38,26 @@ void main() {
       );
     });
 
+    test('Twonote: für alle, ohne Auto-Login, ohne Wischen am Rand', () {
+      for (final role in UserRole.values) {
+        expect(
+          AppCatalog.forRole(role).map((a) => a.id),
+          contains('twonote'),
+          reason: role.name,
+        );
+      }
+      final twonote = AppCatalog.byId('twonote')!;
+      expect(twonote.section, AppSection.school);
+      expect(twonote.hasAutoLogin, isFalse);
+      expect(twonote.swipeNavigation, isFalse);
+      expect(Uri.parse(twonote.url).host, 'twonotes.bbz-rd-eck.com');
+      // Alle anderen Apps behalten die Wischgeste.
+      expect(
+        AppCatalog.all.where((a) => !a.swipeNavigation).map((a) => a.id),
+        ['twonote'],
+      );
+    });
+
     test('Anträge ist stillgelegt', () {
       for (final role in UserRole.values) {
         expect(
