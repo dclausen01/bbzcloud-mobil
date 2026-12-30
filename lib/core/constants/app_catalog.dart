@@ -43,6 +43,9 @@ enum LoginKind {
   wiki,
   notenapp,
   schulportal,
+
+  /// Twonote: Anmeldefenster in der App, LDAP wie Moodle.
+  twonote,
 }
 
 /// Welcher User-Agent geschickt wird.
@@ -184,9 +187,9 @@ class AppCatalog {
       loginDomains: kBbzDomains,
     ),
     // Eigenentwicklung des BBZ als Ersatz für OneNote. Speichert zuerst auf
-    // dem Gerät; mit dem Twonote-Konto (eigene Anmeldung in der App, daher
-    // kein Auto-Login) wird synchronisiert. "Mit Nextcloud verbinden" öffnet
-    // ein Popup in der App, das die Sitzung teilt.
+    // dem Gerät; nach der Anmeldung (LDAP, Zugangsdaten wie Moodle) wird
+    // synchronisiert. "Mit Nextcloud verbinden" öffnet ein Popup in der
+    // App, das die Sitzung teilt.
     AppDefinition(
       id: 'twonote',
       title: 'Twonote',
@@ -194,6 +197,8 @@ class AppCatalog {
       icon: Icons.edit_note_outlined,
       color: Color(0xFF1F3A5F),
       description: 'Notizbücher',
+      login: LoginKind.twonote,
+      loginDomains: kBbzDomains,
       swipeNavigation: false,
     ),
     AppDefinition(

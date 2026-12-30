@@ -38,7 +38,7 @@ void main() {
       );
     });
 
-    test('Twonote: für alle, ohne Auto-Login, ohne Wischen am Rand', () {
+    test('Twonote: für alle, Anmeldung wie Moodle, ohne Wischen am Rand', () {
       for (final role in UserRole.values) {
         expect(
           AppCatalog.forRole(role).map((a) => a.id),
@@ -48,7 +48,8 @@ void main() {
       }
       final twonote = AppCatalog.byId('twonote')!;
       expect(twonote.section, AppSection.school);
-      expect(twonote.hasAutoLogin, isFalse);
+      expect(twonote.login, LoginKind.twonote);
+      expect(twonote.loginDomains, kBbzDomains);
       expect(twonote.swipeNavigation, isFalse);
       expect(Uri.parse(twonote.url).host, 'twonotes.bbz-rd-eck.com');
       // Alle anderen Apps behalten die Wischgeste.
