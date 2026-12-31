@@ -78,6 +78,8 @@
 	<string>Das Mikrofon wird für Sprachnachrichten im Chat und für Videokonferenzen gebraucht.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Für BBZ-Dienste im Schulnetz wird Zugriff auf das lokale Netzwerk gebraucht.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>BBZ Cloud selbst erfasst keinen Standort. Nur wenn eine Seite in einer der Apps danach fragt (zum Beispiel eine Karte), entscheidest du hier, ob sie ihn bekommt.</string>
 	<key>FLTEnableImpeller</key>
 	<false/>
 </dict>

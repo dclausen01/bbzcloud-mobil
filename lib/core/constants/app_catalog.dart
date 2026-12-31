@@ -1,10 +1,11 @@
 /// BBZ Cloud Mobile - App-Katalog
 ///
-/// Eine Quelle für alle eingebauten Web-Apps. Stand: BBZ Cloud Desktop 2.6.2
+/// Eine Quelle für alle eingebauten Web-Apps. Stand: BBZ Cloud Desktop 2.6.3
 /// (`bbzcloud-2/src/context/SettingsContext.js` und `src/utils/constants.js`).
 ///
 /// Wer hier eine URL ändert, sollte sie auch in der Desktop-App ändern –
-/// und umgekehrt. Twonote gibt es bisher nur in der mobilen App.
+/// und umgekehrt. Das gilt auch für die Anmeldeskripte, etwa Twonote
+/// (Desktop: `src/utils/twonoteLogin.js`).
 library;
 
 import 'package:flutter/material.dart';
